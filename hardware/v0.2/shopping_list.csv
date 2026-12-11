@@ -1,0 +1,27 @@
+#,category,item,amazon_search,qty_used,typical_pack,approx_usd,check_before_use
+1,Must buy,"ESP32 DevKitC (ESP32-WROOM-32, 38-pin) + matching screw-terminal breakout",ESP32 WROOM-32 38 pin development board with screw terminal breakout board,1 set,1-3 sets,14,Classic ESP32-WROOM-32 (not S2/S3/C3). Buy the board and breakout as one listing: 38-pin boards come in two widths. USB chip CP2102 or CH340 (Windows driver).
+2,Must buy,"12 V to 5 V USB converter, hard-wired, USB-A socket",12V to 5V USB step down converter hardwire USB A 3A,1,1-2,9,Quality varies: measure 5.0-5.3 V at the socket before first use (build step 6).
+3,Must buy,XL6009 adjustable boost module,XL6009 DC DC boost converter module adjustable,1,2-5,8,Output capacitor must be marked 35 V or more. Often ships near max output: set 20.5 V before wiring.
+4,Must buy,BSS138 4-channel logic level converter,4 channel logic level converter bi-directional BSS138,1,5-10,7,"Must be the BSS138 (or 2N7002) MOSFET type, NOT TXS0108E/TXB0104 chips. Unpowered: HV to HV1 and LV to LV1 each read about 10 kΩ. Pack's spare headers give the MODE pins."
+5,Must buy,"OBD-II male plug pigtail, all 16 wires",OBD2 16 pin male connector pigtail 16 wire,1,1,11,"Some pigtails wire only 5-9 pins: check pins 4, 5, 6, 7, 12, 16 all have wires (continuity)."
+6,Must buy,IRF9540N P-channel MOSFET,IRF9540N P channel MOSFET TO-220,1,10,8,Pinout G-D-S. Fakes exist; any working one is fine at these tiny currents.
+7,Must buy,"PC817 optocoupler, DIP-4",PC817 optocoupler DIP-4,1,20-50,6,"Through-hole DIP-4, not the SMD version."
+8,Must buy,P6KE24A TVS diode,P6KE24A TVS diode,2,20+,7,"Unidirectional '24A', not '24CA'."
+9,Must buy,1N5819 Schottky diode,1N5819 Schottky diode 1A 40V,2,50+,6,
+10,Must buy,"Solderable breadboard, half size",solderable breadboard half size,1,3,10,Breadboard-style plated strips (easier than plain perfboard).
+11,Must buy,"5.08 mm PCB screw terminals, 2-pin",5.08mm PCB screw terminal block 2 pin,9,20-30,6,2-pin blocks slide together into 3- and 4-way strips.
+12,Shop stock,"Resistor kit, 1/4 W (220, 1 k, 4.7 k, 10 k, 100 k)",1/4W resistor kit assortment,8 pcs,kit,8,
+13,Shop stock,Red 5 mm LED,5mm red LED,1,50-100,5,
+14,Shop stock,"22 AWG hook-up wire, 10 colours (solid core)",22 AWG solid core hook up wire kit 10 colors,~3 m,kit,14,"Colours match the wiring diagram. With fewer colours, label each wire end."
+15,Shop stock,2.54 mm jumper caps,2.54mm jumper cap,1 (+spare),50-100,5,The MODE cap.
+16,Shop stock,"Inline blade fuse holder (ATC/ATO, 16-18 AWG)",inline ATC fuse holder 16 AWG,1,5-10,7,
+17,Shop stock,1 A ATC/ATO blade fuse (2 A acceptable),1 amp ATC blade fuse,1 (+spares),10-25,6,
+18,Shop stock,"USB data cable, USB-A to your ESP32's port",USB A to micro USB data cable (or USB C),1,1,6,Must carry data (also used to load firmware from the laptop).
+19,Optional,Plastic project box ~200x120x75 mm,ABS project box enclosure 200x120x75mm,1,1,12,Keeps stray metal off the 20 V parts. A plastic tub or scrap board also works.
+20,Tools,Digital multimeter,digital multimeter,1,1,20,Needed for every check.
+21,Tools,Soldering iron kit with solder,soldering iron kit,1,1,25,Likely the friend has one.
+
+,TOTAL must-buy,,,,,92,
+,TOTAL must-buy + shop stock (all new),,,,,143,
+,optional box,,,,,12,
+,tools (not in totals),,,,,45,

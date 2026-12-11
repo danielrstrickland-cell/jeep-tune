@@ -1,0 +1,591 @@
+=== loop 0F434..0F444
+   0F434: sbcb $EC,y
+   0F436: rol $E9,z
+   0F438: com $E9,x
+   0F43A: sbca $EC,x
+   0F43C: rol $EC,z
+   0F43E: rol $E9,z
+   0F440: eord $EC,x
+   0F442: rol $E9,z
+   0F444: bne $0F434
+=== loop 0F51C..0F534
+   0F51C: rol $E2,x
+   0F51E: rol $E2,z
+   0F520: bclr $58E2, #$E2
+   0F524: eora $E2,z
+   0F526: suba #$E2
+   0F528: eora #$E2
+   0F52A: cmpa #$E2
+   0F52C: eord $E2,x
+   0F52E: subd $E2,y
+   0F530: stx $E2,y
+   0F532: cpd $E2,z
+   0F534: bcc $0F51C
+=== loop 0F8F2..0F96C
+   0F8F2: jsr $282D3,x
+   0F8F6: brclr -$7E77,y, #$01, $0BD7E
+   0F8FC: lds $1B,z
+   0F8FE: dec $81,x
+   0F900: jsr $8830B,x
+   0F904: rol $01,y
+   0F906: addd $89,x
+   0F908: eorb $82,x
+   0F90A: lds $21,z
+   0F90C: dec $01,x
+   0F90E: jsr $A7D61,x
+   0F912: neg $01,z
+   0F914: dec $89,x
+   0F916: ldx $7D,x
+   0F918: ldaa $31,z
+   0F91A: addd $00,x
+   0F91C: jsr $07DA7,x
+   0F920: movw $0089, $81,x
+   0F924: addb $7D,x
+   0F926: jsr $58101,z
+   0F92A: ldd $DE,x
+   0F92C: fdb $7D69
+   0F92E: bset $8189, #$01
+   0F932: andb $82,x
+   0F934: adcb $3A,y
+   0F936: dec $81,x
+   0F938: jsr $882EF,x
+   0F93C: adda $01,x
+   0F93E: com $89,x
+   0F940: andb $83,y
+   0F942: cps $51,x
+   0F944: addd $00,x
+   0F946: jsr $F83DF,x
+   0F94A: sbca $81,y
+   0F94C: com $89,x
+   0F94E: addb $83,y
+   0F950: sbcb $53,z
+   0F952: addd $01,x
+   0F954: jsr $283E0,x
+   0F958: adda $81,z
+   0F95A: dec $89,x
+   0F95C: eorb $84,y
+   0F95E: ror $F9,x
+   0F960: bita $6F,z
+   0F962: adca $6F,z
+   0F964: adca $6F,z
+   0F966: adca $6F,z
+   0F968: adca $84,z
+   0F96A: std $84,x
+   0F96C: brset $9C,x, #$80, $0F8F2
+=== loop 0FEE2..0FF7A
+   0FEE2: fdb $0706
+   0FEE4: fdb $0707
+   0FEE6: fdb $FFFF
+   0FEE8: asl $64,x
+   0FEEA: asl $FF,x
+   0FEEC: fdb $FFAC
+   0FEEE: fdb $0706
+   0FEF0: fdb $0707
+   0FEF2: fdb $FFFF
+   0FEF4: inc $66,x
+   0FEF6: sbca $FF,y
+   0FEF8: fdb $FFC6
+   0FEFA: fdb $0724
+   0FEFC: fdb $FFFF
+   0FEFE: dec $64,x
+   0FF00: andb #$FF
+   0FF02: fdb $FFCC
+   0FF04: fdb $FFFF
+   0FF06: asl $65,x
+   0FF08: anda $FF,x
+   0FF0A: fdb $FFE4
+   0FF0C: fdb $0706
+   0FF0E: com $9D,x
+   0FF10: fdb $FFFF
+   0FF12: asl $65,x
+   0FF14: eora $FF,y
+   0FF16: fdb $FFEC
+   0FF18: tst $EA,x
+   0FF1A: fdb $0707
+   0FF1C: fdb $FFFF
+   0FF1E: asl $FF,x
+   0FF20: fdb $FFF5
+   0FF22: tst $EB,x
+   0FF24: tst $D7,x
+   0FF26: fdb $FFFF
+   0FF28: asl $FF,x
+   0FF2A: fdb $FFA6
+   0FF2C: brclr $A43,x, #$42, $0FF31
+   0FF32: tst $63,x
+   0FF34: jsr $FFFF2
+   0FF38: fdb $0706
+   0FF3A: fdb $0707
+   0FF3C: fdb $0707
+   0FF3E: fdb $0707
+   0FF40: fdb $FFFF
+   0FF42: asl $66,x
+   0FF44: rol $FF,x
+   0FF46: fdb $FF07
+   0FF48: fdb $0706
+   0FF4A: fdb $0707
+   0FF4C: fdb $FFFF
+   0FF4E: com $FF,x
+   0FF50: fdb $FF00
+   0FF52: fdb $FFFF
+   0FF54: fdb $FF6D
+   0FF56: fdb $FF92
+   0FF58: fdb $FF66
+   0FF5A: fdb $FF9B
+   0FF5C: fdb $FFAA
+   0FF5E: fdb $FFB9
+   0FF60: fdb $FF7A
+   0FF62: fdb $FF83
+   0FF64: fdb $FFC8
+   0FF66: fdb $7E06
+   0FF68: ldy $FF,z
+   0FF6A: fdb $FFFF
+   0FF6C: fdb $FFAA
+   0FF6E: dec $4A,x
+   0FF70: dec $49,x
+   0FF72: dec $48,x
+   0FF74: fdb $FFFF
+   0FF76: sbca $42,z
+   0FF78: fdb $FFFF
+   0FF7A: brset $6FF,x, #$07, $0FEE2
+=== loop 12B5A..12B66
+   12B5A: addb $00,x
+   12B5C: bcc $12B60
+   12B5E: inca
+   12B60: aix #1
+   12B62: cpx #$8A4B
+   12B66: bcs $12B5A
+=== loop 12B76..12B9C
+   12B76: adda $00,x
+   12B78: adda $01,x
+   12B7A: adda $02,x
+   12B7C: adda $03,x
+   12B7E: adda $04,x
+   12B80: adda $05,x
+   12B82: adda $06,x
+   12B84: adda $07,x
+   12B86: adda $08,x
+   12B88: adda $09,x
+   12B8A: adda $0A,x
+   12B8C: adda $0B,x
+   12B8E: adda $0C,x
+   12B90: adda $0D,x
+   12B92: adda $0E,x
+   12B94: adda $0F,x
+   12B96: aix #16
+   12B98: sube #$0001
+   12B9C: bne $12B76
+=== loop 12B72..12BB4
+   12B72: lde #$0010
+   12B76: adda $00,x
+   12B78: adda $01,x
+   12B7A: adda $02,x
+   12B7C: adda $03,x
+   12B7E: adda $04,x
+   12B80: adda $05,x
+   12B82: adda $06,x
+   12B84: adda $07,x
+   12B86: adda $08,x
+   12B88: adda $09,x
+   12B8A: adda $0A,x
+   12B8C: adda $0B,x
+   12B8E: adda $0C,x
+   12B90: adda $0D,x
+   12B92: adda $0E,x
+   12B94: adda $0F,x
+   12B96: aix #16
+   12B98: sube #$0001
+   12B9C: bne $12B76
+   12B9E: ldab #$55
+   12BA0: stab $7A27,z
+   12BA4: ldab #$AA
+   12BA6: stab $7A27,z
+   12BAA: brset $7A19,z, #$01, $12BD6
+   12BB0: txkb
+   12BB2: cmpb #$02
+   12BB4: bcs $12B72
+=== loop 12B72..12BBC
+   12B72: lde #$0010
+   12B76: adda $00,x
+   12B78: adda $01,x
+   12B7A: adda $02,x
+   12B7C: adda $03,x
+   12B7E: adda $04,x
+   12B80: adda $05,x
+   12B82: adda $06,x
+   12B84: adda $07,x
+   12B86: adda $08,x
+   12B88: adda $09,x
+   12B8A: adda $0A,x
+   12B8C: adda $0B,x
+   12B8E: adda $0C,x
+   12B90: adda $0D,x
+   12B92: adda $0E,x
+   12B94: adda $0F,x
+   12B96: aix #16
+   12B98: sube #$0001
+   12B9C: bne $12B76
+   12B9E: ldab #$55
+   12BA0: stab $7A27,z
+   12BA4: ldab #$AA
+   12BA6: stab $7A27,z
+   12BAA: brset $7A19,z, #$01, $12BD6
+   12BB0: txkb
+   12BB2: cmpb #$02
+   12BB4: bcs $12B72
+   12BB6: bhi $12BBE
+   12BB8: cpx #$B3F0
+   12BBC: bcs $12B72
+=== loop 16224..16270
+   16224: lde $C,x
+   16228: ldaa $7DFB
+   1622C: beq $16234
+   1622E: asre
+   16230: deca
+   16232: bra $1622C
+   16234: adce #$0000
+   16238: nege
+   1623A: adde $C,x
+   1623E: adde $0,x
+   16242: ste $C,x
+   16246: ste $0,x
+   1624A: bpl $1624E
+   1624C: nege
+   1624E: ldaa $7DFB
+   16252: beq $1625A
+   16254: asre
+   16256: deca
+   16258: bra $16252
+   1625A: adce #$0000
+   1625E: cpe $7DFD
+   16262: bcs $16268
+   16264: inc $E5,z
+   16268: aix #2
+   1626A: cpx $E3,z
+   1626E: beq $16272
+   16270: bra $16224
+=== loop 165AA..165F6
+   165AA: lde $C,x
+   165AE: ldaa $7DFB
+   165B2: beq $165BA
+   165B4: asre
+   165B6: deca
+   165B8: bra $165B2
+   165BA: adce #$0000
+   165BE: nege
+   165C0: adde $C,x
+   165C4: adde $0,x
+   165C8: ste $C,x
+   165CC: ste $0,x
+   165D0: bpl $165D4
+   165D2: nege
+   165D4: ldaa $7DFB
+   165D8: beq $165E0
+   165DA: asre
+   165DC: deca
+   165DE: bra $165D8
+   165E0: adce #$0000
+   165E4: cpe $7DFD
+   165E8: bcs $165EE
+   165EA: inc $E5,z
+   165EE: aix #2
+   165F0: cpx #$88C8
+   165F4: beq $165F8
+   165F6: bra $165AA
+=== loop 171A4..17272
+   171A4: ldaa $7DFB
+   171A8: lde $0,x
+   171AC: beq $171B4
+   171AE: asre
+   171B0: deca
+   171B2: bra $171AC
+   171B4: adce #$0000
+   171B8: ted
+   171BA: bpl $171BE
+   171BC: negd
+   171BE: tsta
+   171C0: beq $171C4
+   171C2: ldab #$FF
+   171C4: tba
+   171C6: pshm x,y,k
+   171C8: ldx $149,z
+   171CC: jsr $10034
+   171D0: pulm x,y,k
+   171D2: tstw $0,x
+   171D6: bmi $171E4
+   171D8: addd $02,y
+   171DA: std $02,y
+   171DC: bcc $171E2
+   171DE: incw $0,y
+   171E2: bra $171F4
+   171E4: lde $2,y
+   171E8: sde
+   171EA: ste $2,y
+   171EE: bcc $171F4
+   171F0: decw $0,y
+   171F4: ldd $00,y
+   171F6: brset $B2,z, #$01, $17232
+   171FC: cpd $7DB7
+   17200: bhi $1720A
+   17202: cpd $7DB9
+   17206: bls $1721E
+   17208: bra $17268
+   1720A: tstw $0,x
+   1720E: bpl $17268
+   17210: ldd $7DB7
+   17214: std $00,y
+   17216: clr $02,y
+   17218: inc $147,z
+   1721C: bra $17268
+   1721E: tstw $0,x
+   17222: bmi $17268
+   17224: ldd $7DB9
+   17228: std $00,y
+   1722A: clr $02,y
+   1722C: inc $147,z
+   17230: bra $17268
+   17232: cpd $7DBB
+   17236: bhi $17240
+   17238: cpd $7DBD
+   1723C: bls $17254
+   1723E: bra $17268
+   17240: tstw $0,x
+   17244: bpl $17268
+   17246: ldd $7DBB
+   1724A: std $00,y
+   1724C: clr $02,y
+   1724E: inc $147,z
+   17252: bra $17268
+   17254: tstw $0,x
+   17258: bmi $17268
+   1725A: ldd $7DBD
+   1725E: std $00,y
+   17260: clr $02,y
+   17262: inc $147,z
+   17266: bra $17268
+   17268: dec $148,z
+   1726C: beq $17276
+   1726E: aix #2
+   17270: aiy #4
+   17272: lbra $171A4
+=== loop 281CC..28236
+   281CC: ldx #$266F
+   281D0: ldaa $A8,z
+   281D4: jsr $10030
+   281D8: stab $A4,z
+   281DC: rts
+   281DE: brset $D6,z, #$40, $28204
+   281E4: brset $124,z, #$08, $281F0
+   281EA: brclr $808,z, #$08, $281FA
+   281F0: ldaa $362,z
+   281F4: staa $A8,z
+   281F8: bra $281CC
+   281FA: ldaa $A7,z
+   281FE: staa $A8,z
+   28202: bra $281CC
+   28204: brset $515,z, #$04, $28222
+   2820A: bset $515,z, #$04
+   2820E: ldaa $98,z
+   28212: cmpa $6FA1
+   28216: bcs $281E4
+   28218: ldaa $6FA0
+   2821C: staa $A8,z
+   28220: bra $281CC
+   28222: ldaa $513,z
+   28226: anda #$08
+   28228: asla
+   2822A: asla
+   2822C: asla
+   2822E: asla
+   28230: eora $99,z
+   28234: anda #$80
+   28236: beq $281CC
+=== loop 281CC..28242
+   281CC: ldx #$266F
+   281D0: ldaa $A8,z
+   281D4: jsr $10030
+   281D8: stab $A4,z
+   281DC: rts
+   281DE: brset $D6,z, #$40, $28204
+   281E4: brset $124,z, #$08, $281F0
+   281EA: brclr $808,z, #$08, $281FA
+   281F0: ldaa $362,z
+   281F4: staa $A8,z
+   281F8: bra $281CC
+   281FA: ldaa $A7,z
+   281FE: staa $A8,z
+   28202: bra $281CC
+   28204: brset $515,z, #$04, $28222
+   2820A: bset $515,z, #$04
+   2820E: ldaa $98,z
+   28212: cmpa $6FA1
+   28216: bcs $281E4
+   28218: ldaa $6FA0
+   2821C: staa $A8,z
+   28220: bra $281CC
+   28222: ldaa $513,z
+   28226: anda #$08
+   28228: asla
+   2822A: asla
+   2822C: asla
+   2822E: asla
+   28230: eora $99,z
+   28234: anda #$80
+   28236: beq $281CC
+   28238: brset $513,z, #$08, $28244
+   2823E: bset $513,z, #$08
+   28242: bra $281CC
+=== loop 281CC..28250
+   281CC: ldx #$266F
+   281D0: ldaa $A8,z
+   281D4: jsr $10030
+   281D8: stab $A4,z
+   281DC: rts
+   281DE: brset $D6,z, #$40, $28204
+   281E4: brset $124,z, #$08, $281F0
+   281EA: brclr $808,z, #$08, $281FA
+   281F0: ldaa $362,z
+   281F4: staa $A8,z
+   281F8: bra $281CC
+   281FA: ldaa $A7,z
+   281FE: staa $A8,z
+   28202: bra $281CC
+   28204: brset $515,z, #$04, $28222
+   2820A: bset $515,z, #$04
+   2820E: ldaa $98,z
+   28212: cmpa $6FA1
+   28216: bcs $281E4
+   28218: ldaa $6FA0
+   2821C: staa $A8,z
+   28220: bra $281CC
+   28222: ldaa $513,z
+   28226: anda #$08
+   28228: asla
+   2822A: asla
+   2822C: asla
+   2822E: asla
+   28230: eora $99,z
+   28234: anda #$80
+   28236: beq $281CC
+   28238: brset $513,z, #$08, $28244
+   2823E: bset $513,z, #$08
+   28242: bra $281CC
+   28244: bclr $513,z, #$08
+   28248: ldaa $A8,z
+   2824C: suba $6FA0
+   28250: lbeq $281CC
+=== loop 281CC..2825A
+   281CC: ldx #$266F
+   281D0: ldaa $A8,z
+   281D4: jsr $10030
+   281D8: stab $A4,z
+   281DC: rts
+   281DE: brset $D6,z, #$40, $28204
+   281E4: brset $124,z, #$08, $281F0
+   281EA: brclr $808,z, #$08, $281FA
+   281F0: ldaa $362,z
+   281F4: staa $A8,z
+   281F8: bra $281CC
+   281FA: ldaa $A7,z
+   281FE: staa $A8,z
+   28202: bra $281CC
+   28204: brset $515,z, #$04, $28222
+   2820A: bset $515,z, #$04
+   2820E: ldaa $98,z
+   28212: cmpa $6FA1
+   28216: bcs $281E4
+   28218: ldaa $6FA0
+   2821C: staa $A8,z
+   28220: bra $281CC
+   28222: ldaa $513,z
+   28226: anda #$08
+   28228: asla
+   2822A: asla
+   2822C: asla
+   2822E: asla
+   28230: eora $99,z
+   28234: anda #$80
+   28236: beq $281CC
+   28238: brset $513,z, #$08, $28244
+   2823E: bset $513,z, #$08
+   28242: bra $281CC
+   28244: bclr $513,z, #$08
+   28248: ldaa $A8,z
+   2824C: suba $6FA0
+   28250: lbeq $281CC
+   28254: bcc $2825E
+   28256: inc $A8,z
+   2825A: lbra $281CC
+=== loop 281CC..28262
+   281CC: ldx #$266F
+   281D0: ldaa $A8,z
+   281D4: jsr $10030
+   281D8: stab $A4,z
+   281DC: rts
+   281DE: brset $D6,z, #$40, $28204
+   281E4: brset $124,z, #$08, $281F0
+   281EA: brclr $808,z, #$08, $281FA
+   281F0: ldaa $362,z
+   281F4: staa $A8,z
+   281F8: bra $281CC
+   281FA: ldaa $A7,z
+   281FE: staa $A8,z
+   28202: bra $281CC
+   28204: brset $515,z, #$04, $28222
+   2820A: bset $515,z, #$04
+   2820E: ldaa $98,z
+   28212: cmpa $6FA1
+   28216: bcs $281E4
+   28218: ldaa $6FA0
+   2821C: staa $A8,z
+   28220: bra $281CC
+   28222: ldaa $513,z
+   28226: anda #$08
+   28228: asla
+   2822A: asla
+   2822C: asla
+   2822E: asla
+   28230: eora $99,z
+   28234: anda #$80
+   28236: beq $281CC
+   28238: brset $513,z, #$08, $28244
+   2823E: bset $513,z, #$08
+   28242: bra $281CC
+   28244: bclr $513,z, #$08
+   28248: ldaa $A8,z
+   2824C: suba $6FA0
+   28250: lbeq $281CC
+   28254: bcc $2825E
+   28256: inc $A8,z
+   2825A: lbra $281CC
+   2825E: dec $A8,z
+   28262: lbra $281CC
+=== loop 29FD4..2A016
+   29FD4: ldd $00,z
+   29FD6: subd $8008
+   29FDA: std $00,z
+   29FDC: beq $29FE0
+   29FDE: bcc $2A00A
+   29FE0: pshm x,y
+   29FE2: aey
+   29FE4: ldy $00,y
+   29FE6: addd $00,y
+   29FE8: beq $29FEC
+   29FEA: bcs $29FEE
+   29FEC: ldd $00,y
+   29FEE: std $00,z
+   29FF0: ldab $00,x
+   29FF2: beq $29FFA
+   29FF4: orab #$80
+   29FF6: stab $00,x
+   29FF8: bra $2A008
+   29FFA: aiy #2
+   29FFC: ldaa $02,y
+   29FFE: staa $00,x
+   2A000: ldx #$8014
+   2A004: aex
+   2A006: sty $00,x
+   2A008: pulm x,y
+   2A00A: aiz #-2
+   2A00E: aix #-1
+   2A012: sube #$0002
+   2A016: bpl $29FD4

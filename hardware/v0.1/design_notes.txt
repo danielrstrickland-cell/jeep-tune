@@ -1,0 +1,125 @@
+JTEC SCI INTERFACE - DESIGN NOTES AND OPEN QUESTIONS  v0.1 DRAFT  2026-11-25
+DRAFT FOR REVIEW - NOT VERIFIED ON HARDWARE
+
+KEY DESIGN CHOICES
+  - Topology follows the proven reference (V2.x): a P-MOSFET high-side switch per source and a series diode onto the PCM SCI-RX line; N-MOSFET (BSS138) level shifters whose drain faces the vehicle. It is rebuilt from through-hole parts and modules for perfboard.
+  - One SCI-RX line routed by jumper JP1 to OBD pin 6 (config A) or 12 (config B). The reference instead switches four pins through an I2C expander. JP1 stays OFF until the pin has been measured.
+  - Hardware interlock (2N3904 cells): VBB_EN blocks VPP and VPP_EN blocks VBB, and either one forces Q9's gate low so the ESP32 TX cannot reach the line while 12/20 V is on it. I did not find a hardware interlock in the V2.4 schematic; it appears to rely on firmware.
+  - VBB comes straight from the battery (sources say raw battery is fine). The reference regulates 12.85 V instead. Expect about battery - 0.7 V at the pin (D2 + D5).
+  - VPP comes from an XL6009 set to 20.5 V and runs whenever the box is powered (the reference does the same). C5 220 uF covers the switch-on transient. Added protection: F2 PTC + D4 TVS against a mis-set module.
+  - Additions not in the reference: D9/D10 Schottky diodes so 12/20 V on a line cannot back-feed +5V through the pull-ups; ARM jumpers JP4/JP5 that physically remove VBB/VPP; ADC monitoring of the actual SCI-RX and SCI-TX line voltages and the VBB switch node.
+  - ESP32 UART2 is routed through the GPIO matrix to GPIO18/19, which avoids GPIO16/17 (used for PSRAM on WROVER modules). Enables use GPIO25/26/27 with external pull-downs, so everything is OFF while the ESP32 boots.
+  - Status LEDs: LED2/LED3 are lit by the switched node itself, so they show that voltage is really present, not just that the GPIO was set.
+
+RESEARCH FINDINGS (topic | finding | sources | status)
+  - Licence | ChryslerScanner is GPL v3. This draft is an independent circuit that uses it as a reference; no schematic or source file was copied. | S1 | CITED
+  - SCI logic levels | 0-5 V signalling: the Chrysler patent describes the SCI input as 'typically in the 0-5 V range' with 'Vcc = 5 V'. | S11 | CITED
+  - SCI-RX idle (PCM receive pin) | About 5 V with the key on: 'verify your SCI-bus RX-pin has 5V on ignition'. | S13 | CITED
+  - SCI-TX (PCM transmit) bias | The bus 'is completely silent by default ... it needs external voltage biasing' from the scanner. V1.44 puts a fixed 1 k pull-up from +5 V on OBD pin 7 ('SCI-TX bias. Required by the design of the SCI-bus') plus 470 pF. | S5, S3 | CITED
+  - Open collector? | No open source states it outright. Because the scanner has to supply the bias, the PCM transmitter behaves as open-collector / open-drain. The V2 tester-side driver is open-drain (2N7002) with a 4.7 k pull-up to +5 V. | S2, S3, S5 | INFERENCE
+  - Thresholds (VIH/VIL) | Not found. SAE J2610 would define them, but it is paywalled and was not read. | S15 | NOT FOUND
+  - OBD pinout (A/B) | From the reference V2.4 table: pin 6 = SCI-A RX (PCM) | VBB | VPP; pin 12 = SCI-B RX (PCM) | VBB | VPP; pin 7 = SCI-A/B TX (PCM); pin 9/14 = TCM RX; pin 15 = TCM TX (B); 16 = battery; 4/5 = grounds. The V1.4x firmware switches OBD6 + OBD7 for config A and OBD12 + OBD7 for config B. | S2, S6, S3 | CITED
+  - One JTEC bench pinout | A user's JTEC (vehicle not stated): C3-27 'SCI Transmit, to OBD2-7', C3-29 'SCI Receive, to OBD2-6'; C1-2 ignition, C1-22 battery, C1-31/32 ground. This is only an example, not this PCM. | S7 | CITED (other unit)
+  - JTEC programming pin | diag.net, JTEC section: 'When programming, pin 6 is pulled high to around 20 VDC.' It also warns that many OBD-II breakout boxes clip the 20 V to protect CAN-H. | S12 | CITED
+  - VBB / VPP on SCI-RX | Chrysler patent: 'a 12 V dc ... bootstrap voltage must be supplied to SCI RX port' and 'A 20 V dc flash programming signal is then applied to SCI RX port'. boards.net: with the key off, apply +12 V ('could be raw battery voltage') or +20 V to SCI-RX, turn the key on, then remove it. | S11, S9 | CITED
+  - Bootstrap sequence (JTEC) | Key OFF and wait 10-15 s; 'Apply 12V to the SCI-RX pin. This can be direct battery voltage.'; key ON; the PCM sends 0x00; 'Immediately disconnect the 12V'; 'You cannot send any data to the PCM until that 12V high voltage is physically cleared from the line'; send 0x7F at 62500 baud and get 0x06 back; then seed/key. | S8 | CITED
+  - When VPP is needed | 'VPP (20V) is strictly required for modifying the silicon': Flash ID, erase and write workers need it, plain reads do not (maintainer). | S8 | CITED
+  - Ref. switching circuit | V2.4: for each switchable pin (6, 9, 12, 14) there is a P-FET high-side switch (HSW4602) driven by an N-FET from an I2C expander, with a 4.7 k gate pull-up (VBB) or a 4.7 k/1.1 k divider (VPP), and a series diode (MSK4005) to the pin. VPP = 1.2 x (1 + 110k/6.8k) = 20.6 V (LGS6302 boost); VBB = 0.765 x (1 + 158k/10k) = 12.85 V (LMR14010 buck fed from VPP). Revision notes: 'adjust programming voltages slightly higher than nominal (D15-D22 diode voltage drop)', 'make VPP boost converter permanently enabled'. | S2 | REF-DESIGN (voltages computed from its resistor values)
+  - Ref. 3.3 V protection | 'I use an N-channel MOSFET as a voltage level shifter between the PCM (5V) and the ESP32 (3.3V) ... Because of the MOSFET's internal body diode, it natively blocks the 12V/20V programming voltages'; 'your interface hardware needs to be protected, as the PCM's internal circuitry is already tolerant to this'. Older V1.5.0 and below 'is not protected against high programming voltage'. | S8, S9 | CITED
+  - Ref. TX lock-out | The published V2 firmware binary contains the string 'TX:ERR_PROG_VOLTS_ACTIVE'. It looks like TX is refused while programming voltage is on, but this was seen in a string table, not read in source. | S1 | INFERENCE
+  - Baud rates | 7812.5 baud is the default after reset or a key cycle (low-speed mode). 62500 baud is high-speed mode and bootstrap ('Set bootstrap baudrate to 62500 baud'). The V1.4x firmware also defines 976.5 and 125000 baud. | S5, S7, S8, S6 | CITED
+  - Settling <= 1 ms | No source found for a 1 ms figure, so it is treated as the owner's design target. Timing that was found: the VBB pulse length 'is entirely dependent on how long it takes between applying the voltage and turning the key'; a 10-15 s power-down wait. | S8 | NOT FOUND
+  - Ref. voltage limits | V2 firmware error codes: battery low < 11.5 V, VBB low < 11.5 V, VPP low < 19.0 V. | S4 | CITED
+  - JTEC internals | 68HC16 MCU with 256k flash; 1996-1998 = JTEC, 1999+ = JTEC+. In a JTEC with TMS28F010 flash, a user measured 12.2 V on the flash VPP pin during erase, which suggests the PCM regulates the 20 V down internally. | S8, S7 | CITED / INFERENCE
+  - Pin 7 may carry 12 V | On a 2005 Caravan (NGC, not JTEC) a user measured 'OBD-7 pin is 12V with nothing connected' (ISO 9141 capable). The receive path is therefore built to tolerate battery voltage and even 20 V. | S10 | CITED (other PCM)
+  - ESP32 pins | Strapping pins: GPIO0, 2, 5, 12, 15. GPIO6-11 and 16-17 are usually wired to flash/PSRAM. GPIO34-39 are input only. ADC2 cannot be used while Wi-Fi is on. The ADC1 11 dB range of 150-2450 mV is taken from the reference schematic's note. | S16, S2 | CITED
+
+ADC DIVIDERS (input | divider | ratio | expected | full scale)
+  - VBAT_P | R27 68k / R28 10k | 7.80 | 12.6 V -> 1.615 V | 19.1 V
+  - VBB_SW | R29 68k / R30 10k | 7.80 | 12.3 V -> 1.577 V | 19.1 V
+  - VPP | R31 100k / R32 10k | 11.0 | 20.5 V -> 1.864 V | 27.0 V
+  - SCI_RX_LINE | R33 47k / R34 4.7k | 11.0 | 5 V -> 0.45 V; 12 V -> 1.09 V; 20 V -> 1.82 V | 27.0 V
+  - SCI_TX_LINE | R35 47k / R36 4.7k | 11.0 | 5 V -> 0.45 V; 12 V -> 1.09 V | 27.0 V
+
+TIMING ESTIMATES (hand calculations, not measured)
+  - Q2 turn-on (VPP): Gate pulled through R9 1.5k from 20.5 V: about 9 mA at the Miller plateau. IRF9540N total gate charge is on the order of 100 nC (check the datasheet), so roughly 10-15 us. Line rise after the FET is on is << 10 us (C_line ~1 nF fed from C5).
+  - Q2 turn-off: R8 4.7k discharges the gate: about 1.2 mA at the plateau, so roughly 50-100 us.
+  - Line fall after removal: Bleed through R33 + R34 = 51.7k (plus the PCM's own input). tau = 51.7k x C_line: 0.5 nF -> 26 us (20 V -> 6 V in ~31 us); 10 nF -> 0.52 ms (~0.62 ms). Under 1 ms up to about 15 nF of line capacitance.
+  - Total switch-off to TX-safe: About 0.1-0.2 ms for a small C_line (estimate), against the 1 ms requirement. Bench step 6 measures it.
+  - VPP droop at switch-on: A 50 mA step for 100 us from C5 220 uF gives ~23 mV before U3 responds.
+  - Data edges: Falling: Q9 is fast. Rising: R23 4.7k x (C8 220 pF + cable + PCM) ~ 2-3 us tau, so 10-90% is ~5 us against a 16 us bit at 62500 baud. Acceptable but not generous (same values as the reference); the PCM's own pull-up speeds it up.
+  - Low level driven by Q9: R22 47 ohm + BSS138 ~3-6 ohm. Against R23 alone (~1 mA): < 0.1 V. In the loopback test against R23 || R24 (~5.8 mA): ~0.3 V.
+
+FIRMWARE RULES (hardware-related)
+  - Never drive VBB_EN and VPP_EN high together (the hardware blocks it anyway; firmware should not depend on that).
+  - Before VBB/VPP: read ADC_VBAT (>= 11.5 V), ADC_VPP (19.5-21.5 V) and ADC_RXL (about 4-5.5 V idle).
+  - After VBB/VPP on: confirm ADC_VBB or ADC_RXL reached its level within 1 ms, else switch off and report.
+  - After VBB/VPP off: poll ADC_RXL until < 6 V (time-out 5 ms) before TX_EN = 1; log the measured time.
+  - Maximum on-times (suggested): VBB 30 s, VPP per operation only. Bluetooth disconnect, watchdog, or brown-out -> all enables low.
+  - Read-only builds: do not compile the VPP command at all, and keep JP5 removed.
+  - Low-speed SCI (7812.5): each request byte is echoed by the PCM; read the echo before the next byte.
+
+ASSUMPTIONS
+  - Which RX pin the 1998 PCM 56041519AE (and the spare 1997 PCM) uses (6 = A or 12 = B) is UNKNOWN. JP1 has no default and must be set from a measurement (bench step 8a) or the factory wiring diagram.
+  - PCM SCI-TX is assumed to be on pin 7 (reference table: pin 7 for both configs). JP2 position 3 is a spare pad in case the wiring diagram says otherwise.
+  - VBB = battery - ~0.7 V is assumed to be enough for bootstrap entry (sources: 'can be direct battery voltage'). With a 12.4 V battery the pin sees ~11.7 V. The reference instead regulates 12.85 V before its diode and refuses to run below 11.5 V, so a weak battery or charger-less bench supply could fall short (see Q3).
+  - The PCM's current draw from VPP is unknown (assumed tens of mA). F2 holds 0.2 A; bench step 6 checks 50 mA.
+  - The PCM's SCI-RX input capacitance is unknown. If it is large, the line falls slowly after VBB/VPP is removed, so firmware must read ADC_RXL < 6 V before enabling TX. Do not rely on a fixed delay.
+  - ESP32 GPIO25/26/27 are assumed to have no strong pull-up at reset. 10k/22k external pull-downs are used, and bench step 3 verifies it.
+  - The DevKitC is a WROOM-32 (no PSRAM). D3 is assumed to be enough to let USB and vehicle power coexist; check the DevKitC revision's own USB diode.
+  - All timing figures are hand estimates from typical datasheet behaviour, not simulations or measurements.
+  - IRF9540N TO-220 pinout is G-D-S; 2N3904 pinout varies by maker (E-B-C is common). Check the parts you buy.
+
+OPEN QUESTIONS FOR THE REVIEWER
+  Q1. Q9 open-drain driver with 4.7k (R23) at 62500 baud: OK with unknown PCM input C and pull-up, or go to 2.2k?
+  Q2. Line discharge: the spec asked for a controlled discharge. I used a passive bleed (51.7k + PCM) plus ADC verification, because an active pull-down to GND would look like a start bit / break to the PCM's boot ROM. Would you add an active clamp-to-5 V instead, or is passive enough?
+  Q3. VBB from raw battery through two diodes vs. a regulated ~12.8-13 V like the reference: worth adding (e.g. an LM317 from VPP), so bootstrap entry does not depend on battery state?
+  Q4. No TVS on the SCI lines, because P6KE-class capacitance (~1 nF) would slow the edges. Is the ESD risk acceptable for a garage tool, or is there a low-capacitance part you would use?
+  Q5. Interlock: any failure mode missed? For example, the ESP32 browning out while VPP is on (the EN pins float and the pull-downs switch everything off, but how fast?), or a single stuck GPIO.
+  Q6. F2 PTC 0.2 A hold: does its ~2-4 ohm add unacceptable VPP droop during erase? Would you drop it?
+  Q7. D4 P6KE24A on a 20.5 V rail: enough margin against XL6009 start-up overshoot, or use P6KE27A?
+  Q8. IRF9540N vs IRF9Z24N (lower gate charge), and the 1.5k/4.7k/12 V-zener gate network: any concerns?
+  Q9. Grounds: OBD 4 and 5 are tied together (V1.44 had a selector jumper). Any ground-loop worry with a laptop on USB while connected to the vehicle?
+  Q10. JP3 SCI-TX bias default ON for an OBD-II JTEC? V1.44 had it fixed; V2.2 made it switchable 'for OBD1 compatibility'.
+  Q11. Is ESP32 ADC accuracy (a few %) enough for go/no-go thresholds, or should firmware calibrate against a DMM reading?
+  Q12. Perfboard layout: keep VPP/VBB wiring short and away from the 3.3 V logic. Anything else you would insist on?
+  Q13. Pin 12 on a 1998 ZJ: what else is on that cavity that 12/20 V could hurt if JP1 is set wrong? Check the FSM before ever setting JP1 to B.
+  Q14. Anything in the reference V2.4 power section (it was 'completely redesigned' in 2.4.0) that we should copy conceptually?
+
+SOURCES
+  [S1] laszlodaniel/ChryslerScanner repository (LICENSE = GNU GPL v3; commit 4ddc6e5, 2026-08-14)
+        https://github.com/laszlodaniel/ChryslerScanner
+  [S2] ChryslerScanner V2.4 schematic (PCB/V240/.../ChryslerScanner_V240_schematic.pdf)
+        https://github.com/laszlodaniel/ChryslerScanner/tree/master/PCB/V240/ChryslerScanner_V240/schematic
+  [S3] ChryslerCCDSCIScanner V1.44 schematic (PCB/V144/.../ChryslerCCDSCIScanner_V144_schematic.pdf)
+        https://github.com/laszlodaniel/ChryslerScanner/tree/master/PCB/V144/ChryslerCCDSCIScanner_V144/schematic
+  [S4] ChryslerScanner V2 API Reference (Documentation/ChryslerScanner_V2_API_Reference.md)
+        https://github.com/laszlodaniel/ChryslerScanner/blob/master/Documentation/ChryslerScanner_V2_API_Reference.md
+  [S5] Chrysler CCD/SCI Scanner 1.44 User's Guide (Documentation/ChryslerCCDSCIScanner_Users_Guide.pdf)
+        https://github.com/laszlodaniel/ChryslerScanner/tree/master/Documentation
+  [S6] V1.4x Arduino firmware (Arduino/ChryslerCCDSCIScanner/ChryslerCCDSCIScanner.ino)
+        https://github.com/laszlodaniel/ChryslerScanner/tree/master/Arduino/ChryslerCCDSCIScanner
+  [S7] GitHub discussion #8 'Flash memory chip support'
+        https://github.com/laszlodaniel/ChryslerScanner/discussions/8
+  [S8] GitHub discussion #11 'jtec pcm read/write eeprom'
+        https://github.com/laszlodaniel/ChryslerScanner/discussions/11
+  [S9] chryslerccdsci.boards.net thread 8 'SBEC3 flash re-programming details'
+        https://chryslerccdsci.boards.net/thread/8/sbec3-flash-re-programming-details
+  [S10] chryslerccdsci.boards.net thread 26 'arduino mega sae j2610 sci'
+        https://chryslerccdsci.boards.net/thread/26/arduino-mega-sae-j2610-sci
+  [S11] US patent 5,555,498 (Chrysler Corp.) 'Circuit and method for interfacing vehicle controller and diagnostic test instrument'
+        https://patents.google.com/patent/US5555498
+  [S12] diag.net 'Some of the Ins and Outs of Chrysler PCMs'
+        https://diag.net/discussion/sxkghunpfaell9tzehmy95lvcp
+  [S13] Tindie product page 'Chrysler CCD/SCI Scanner' (boundarycondition)
+        https://www.tindie.com/products/boundarycondition/chrysler-ccdsci-scanner/
+  [S14] dino2gnt/SBECBootloader (SBEC3 bootstrap notes, 20 V via relay)
+        https://github.com/dino2gnt/SBECBootloader/
+  [S15] SAE J2610 'Serial Data Communication Interface' - abstract page only (standard is paywalled, NOT read)
+        https://saemobilus.sae.org/content/J2610_201501
+  [S16] Espressif ESP-IDF v5.1.2 GPIO documentation (strapping / flash / input-only pins, ADC2 + Wi-Fi)
+        https://docs.espressif.com/projects/esp-idf/en/v5.1.2/api-reference/peripherals/gpio.html
+  [S17] chryslerccdsci.wordpress.com - NOT reviewed: the fetch needed an approval that was not given in this session. Anything only on that blog is missing from this package.
+        https://chryslerccdsci.wordpress.com/
+
+LICENCE: ChryslerScanner is GPL v3. This is an independent circuit using it as a reference; no files copied.

@@ -1,0 +1,53 @@
+ref,value,part_number,package,qty,description,notes,approx_unit_usd,approx_ext_usd
+C1,100uF 50V,Generic 105 C radial electrolytic,Radial TH,1,"Capacitor, Aluminium electrolytic",C1: VBAT_P bulk,0.20,0.20
+C2 C4 C7 C10 C12,100nF 50V,"Generic X7R radial, 5.08 mm lead pitch",Radial TH,5,"Capacitor, Ceramic X7R",C2: VBAT_P bypass; C4: +5V bypass; C7: +3V3 bypass at level shifters; C10: VBAT ADC filter; C12: VPP ADC filter,0.08,0.40
+C3,100uF 16V,Generic 105 C radial electrolytic,Radial TH,1,"Capacitor, Aluminium electrolytic",C3: +5V bulk,0.15,0.15
+C5,220uF 35V,Panasonic FR/FM series or equivalent,Radial TH,1,"Capacitor, Low-ESR aluminium electrolytic",C5: VPP reservoir: supplies the switching transient,0.35,0.35
+C6,1uF 50V,"Generic X7R radial, 5.08 mm lead pitch",Radial TH,1,"Capacitor, Ceramic X7R",C6: VPP HF bypass,0.15,0.15
+C8 C9,220pF 50V,"Generic C0G radial, 5.08 mm lead pitch",Radial TH,2,"Capacitor, Ceramic C0G/NP0",C8: SCI-RX line filter (same value as reference); C9: SCI-TX line filter (same value as reference),0.10,0.20
+C11 C13 C14,10nF 50V,"Generic X7R radial, 5.08 mm lead pitch",Radial TH,3,"Capacitor, Ceramic X7R",C11: VBB_SW ADC filter (fast); C13: SCI-RX line ADC filter (fast); C14: SCI-TX line ADC filter (fast),0.08,0.24
+D1,P6KE22A,Littelfuse P6KE22A,DO-15,1,"TVS 600 W unidirectional, VBR 20.9-23.1 V",Band (K) to VBAT_F. Reverse battery forward-biases it and blows F1.,0.40,0.40
+D2,1N5822,1N5822,DO-201AD,1,Schottky 3 A 40 V (reverse-polarity block),,0.30,0.30
+D3,1N5817,1N5817,DO-41,1,Schottky 1 A 20 V (stops USB back-feeding +5V rail),,0.15,0.15
+D4,P6KE24A,Littelfuse P6KE24A,DO-15,1,"TVS 600 W unidirectional, VBR 22.8-25.2 V (VPP over-voltage clamp)",,0.40,0.40
+D5 D6 D9 D10,1N5819,1N5819,DO-41,4,Schottky 1 A 40 V,D5: VBB series diode onto SCI-RX (diode-OR); D6: VPP series diode onto SCI-RX (diode-OR); D9: blocks 12/20 V on the SCI-RX pull-up back into +5V; D10: blocks 12/20 V on the SCI-TX bias back into +5V,0.15,0.60
+D7 D8,1N5242B 12V,1N5242B,DO-35,2,"Zener 12 V 0.5 W, P-FET gate-source clamp",Keeps |Vgs| < 20 V on the IRF9540N.,0.10,0.20
+D11 D12 D13 D14 D15,BAT85,BAT85,DO-34,5,"Small-signal Schottky 30 V, ADC clamp to +3V3",,0.20,1.00
+F1,1 A fast,Littelfuse 0287001.PXCN + inline ATO holder,Inline,1,"Fuse 1 A fast-blow, inline ATO blade holder",,4.00,4.00
+F2,PTC 0.2 A,Bourns MF-R020,Radial TH,1,"Resettable PTC 0.2 A hold / 0.4 A trip, 60 V",Limits damage if U3 is mis-set or VPP is shorted. Not in the reference design.,0.40,0.40
+J1,OBD-II plug,Generic OBD2 16-pin male pigtail cable,Cable,1,"SAE J1962 16-pin male plug, pigtail","Only pins 4,5,6,7,12,16 used. Check every wire colour with a meter; pigtail colours are not standard.",9.00,9.00
+JP1,SCI-RX select,2.54 mm 1x3 male header + shunt,TH,1,1x3 header + shunt: 1=OBD6 (A) 2=line 3=OBD12 (B),Leave OFF until the PCM's SCI-RX pin is confirmed (bench step 8a).,0.20,0.20
+JP2,SCI-TX select,2.54 mm 1x3 male header + shunt,TH,1,1x3 header + shunt: 1=OBD7 2=line 3=TX_ALT pad,Reference project uses pin 7 for PCM SCI-TX in both configs; pos.3 is a spare fly-wire pad.,0.20,0.20
+JP3,SCI-TX bias,2.54 mm 1x2 male header + shunt,TH,1,1x2 header + shunt: 1 k pull-up to +5 V on SCI-TX line,Default ON (V1.44 reference has a fixed 1 k bias).,0.15,0.15
+JP4,VBB ARM,2.54 mm 1x2 male header + shunt,TH,1,1x2 header + shunt: battery to VBB switch,Remove = VBB physically cannot reach SCI-RX.,0.15,0.15
+JP5,VPP ARM,2.54 mm 1x2 male header + shunt,TH,1,1x2 header + shunt: VPP rail to VPP switch,Remove = 20 V physically cannot reach SCI-RX. Keep OUT for all read-only testing.,0.15,0.15
+LED1,green,Generic 3 mm,T-1,1,LED 3 mm green - POWER (+5V),,0.05,0.05
+LED2,yellow,Generic 3 mm,T-1,1,LED 3 mm yellow - VBB ON (lit by VBB_SW itself),,0.05,0.05
+LED3,red,Generic 3 mm,T-1,1,LED 3 mm red - VPP ON (lit by VPP_SW itself),,0.05,0.05
+LED4,blue,Generic 3 mm,T-1,1,LED 3 mm blue - BT link (firmware),,0.05,0.05
+Q1 Q2,IRF9540N,Infineon IRF9540NPBF,TO-220,2,"P-MOSFET -100 V, Vgs +/-20 V",Q1: VBB high-side switch; Q2: VPP high-side switch. Alt: IRF9Z24N / IRF9Z34N (lower gate charge). Check G-D-S pinout.,1.20,2.40
+Q3 Q4 Q5 Q6 Q7 Q8,2N3904,2N3904,TO-92,6,NPN 40 V 200 mA,Q3: VBB gate driver; Q4: VPP gate driver; Q5: interlock: VPP_EN blocks VBB; Q6: interlock: VBB_EN blocks VPP; Q7: TX inhibit from VBB_EN; Q8: TX inhibit from VPP_EN. Check E-B-C pinout of the brand you buy.,0.10,0.60
+Q9 Q10,BSS138,onsemi BSS138,SOT-23 on SOT-23-to-SIP adapter,2,N-MOSFET 50 V logic-level,Q9: ESP TX -> PCM SCI-RX (open drain); Q10: PCM SCI-TX -> ESP RX. Price includes adapter board. 2N7002 (60 V) is an acceptable substitute.,0.50,1.00
+R1 R24,1k,Generic metal film 1 % 1/4 W,Axial TH,2,"Resistor, metal film 1 %, 1/4 W","R1: LED1 current; R24: SCI-TX line bias to +5V (via D10, JP3)",0.03,0.06
+R2 R6 R11 R13 R14 R15 R16 R17 R18 R21 R25 R28 R30 R32,10k,Generic metal film 1 % 1/4 W,Axial TH,14,"Resistor, metal film 1 %, 1/4 W",R2: VPP rail bleeder / minimum load; R6: VBB_SW pull-down (switch node discharge); R11: VPP_SW pull-down (switch node discharge); R13: Q5 base; R14: Q6 base; R15: Q7 base; R16: Q8 base; R17: VBB_EN pull-down (off while ESP32 boots); R18: VPP_EN pull-down (off while ESP32 boots); R21: Q9 source pull-up to +3V3; R25: Q10 source pull-up to +3V3; R28: VBAT divider bottom; R30: VBB_SW divider bottom; R32: VPP divider bottom,0.03,0.42
+R3 R5 R8 R10 R23 R34 R36,4.7k,Generic metal film 1 % 1/4 W,Axial TH,7,"Resistor, metal film 1 %, 1/4 W",R3: Q1 gate-source pull-up (turn-off); R5: Q3 base; R8: Q2 gate-source pull-up (turn-off); R10: Q4 base; R23: SCI-RX line pull-up to +5V (via D9); R34: SCI-RX line divider bottom; R36: SCI-TX line divider bottom,0.03,0.21
+R4 R9,1.5k,Generic metal film 1 % 1/4 W,Axial TH,2,"Resistor, metal film 1 %, 1/4 W",R4: Q1 gate drive; R9: Q2 gate drive,0.03,0.06
+R7,2.2k,Generic metal film 1 % 1/4 W,Axial TH,1,"Resistor, metal film 1 %, 1/4 W",R7: LED2 current,0.03,0.03
+R12,3.9k,Generic metal film 1 % 1/4 W,Axial TH,1,"Resistor, metal film 1 %, 1/4 W",R12: LED3 current,0.03,0.03
+R19 R37 R38 R39 R40 R41,470 ohm,Generic metal film 1 % 1/4 W,Axial TH,6,"Resistor, metal film 1 %, 1/4 W","R19: TX_EN to TXG; R37: ADC series, GPIO32; R38: ADC series, GPIO33; R39: ADC series, GPIO34; R40: ADC series, GPIO35; R41: ADC series, GPIO36",0.03,0.18
+R20,22k,Generic metal film 1 % 1/4 W,Axial TH,1,"Resistor, metal film 1 %, 1/4 W",R20: TXG pull-down (TX disabled by default),0.03,0.03
+R22,47 ohm,Generic metal film 1 % 1/4 W,Axial TH,1,"Resistor, metal film 1 %, 1/4 W",R22: GPIO18 series,0.03,0.03
+R26,330 ohm,Generic metal film 1 % 1/4 W,Axial TH,1,"Resistor, metal film 1 %, 1/4 W",R26: GPIO19 series,0.03,0.03
+R27 R29,68k,Generic metal film 1 % 1/4 W,Axial TH,2,"Resistor, metal film 1 %, 1/4 W",R27: VBAT divider top; R29: VBB_SW divider top,0.03,0.06
+R31,100k,Generic metal film 1 % 1/4 W,Axial TH,1,"Resistor, metal film 1 %, 1/4 W",R31: VPP divider top,0.03,0.03
+R33 R35,47k,Generic metal film 1 % 1/4 W,Axial TH,2,"Resistor, metal film 1 %, 1/4 W",R33: SCI-RX line divider top (also line bleeder); R35: SCI-TX line divider top,0.03,0.06
+R42,100 ohm,Generic metal film 1 % 1/4 W,Axial TH,1,"Resistor, metal film 1 %, 1/4 W",R42: LED4 current,0.03,0.03
+TP1 TP2 TP3 TP4 TP5 TP6 TP7 TP8 TP9 TP10 TP11 TP12 TP13 TP14 TP15 TP16 TP17 TP18 TP19 TP20 TP21 TP22 TP23 TP24 TP25,Test point,Keystone 5010 loop (or bare wire loop),TH loop,25,Test point loop (one per listed net),TP1=VBAT_F; TP2=VBAT_P; TP3=+5V; TP4=+3V3; TP5=VPP_RAW; TP6=VPP; TP7=VBB_SW; TP8=VPP_SW; TP9=SCI_RX_LINE; TP10=SCI_TX_LINE; TP11=TXS; TP12=RXS; TP13=TXG; TP14=VBB_EN; TP15=VPP_EN; TP16=GND; TP17=GND; TP18=TX_ALT; TP19=Q1_G; TP20=Q2_G; TP21=VBAT_SNS; TP22=VBB_SNS; TP23=VPP_SNS; TP24=RXL_SNS; TP25=TXL_SNS,0.30,7.50
+U1,ESP32-DevKitC,Espressif ESP32-DevKitC-32E,"Module, 2x19 pin 2.54 mm",1,ESP32-WROOM-32 DevKitC (V4 or -32E),Mount on female headers so it can be removed for the first power-up.,10.00,10.00
+U2,"LM2596 buck, set 5.10 V",Generic LM2596S DC-DC module (multiturn pot),Module ~43x21 mm,1,LM2596 adjustable buck module,Set output to 5.10 V on the bench BEFORE wiring it in.,2.50,2.50
+U3,"XL6009 boost, set 20.5 V",Generic XL6009 DC-DC boost module,Module ~43x21 mm,1,XL6009 adjustable boost module,Set output to 20.5 V on the bench BEFORE wiring it in; modules may ship near max output.,3.00,3.00
+(misc),Perfboard ~10x15 cm,"Generic FR-4 perfboard, 2.54 mm",-,1,Build substrate,Use solid wire for GND/VBAT/VPP; keep VPP wiring short,4.00,4.00
+(misc),Female header 1x19,2.54 mm female header,TH,2,Socket for U1 DevKitC,Lets U1 be removed for first power-up,0.50,1.00
+(bench),OBD-II female breakout,Generic J1962 female breakout board,-,1,"Bench harness: J1 plugs in, screw terminals to spare PCM / supply",Not part of the interface,12.00,12.00
+(bench),Dummy loads,"2.2k 0.5 W, 390 ohm 2 W, 1 nF + 10 nF 50 V",TH,1,For bench step 6,Not part of the interface,1.00,1.00
+TOTAL,,,,,"Approximate, hobby quantities, Nov 2026 (not quotes)",,,65.45

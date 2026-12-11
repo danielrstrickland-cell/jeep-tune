@@ -1,0 +1,200 @@
+JTEC SCI INTERFACE v0.2 - DESIGN NOTES, RESEARCH AND OPEN QUESTIONS        2026-11-25
+DRAFT - NOT YET BUILT OR TESTED. All figures below are hand calculations or datasheet values, not measurements.
+Companion to JTEC-SCI-Interface-v0.2-BUILD.pdf (the PDF holds only what is needed to build and check it).
+Owner priorities used to decide: 1) never damage the PCM, Jeep, tablet or laptop; 2) cheapest; 3) simplest to build.
+Budget: target <= $100, hard ceiling $150 (coordinator update during this task; the original target was ~$50).
+
+======================================================================================================
+1. WHAT CHANGED FROM v0.1
+======================================================================================================
+ v0.1: about 90 discrete parts on perfboard (42 resistors, 14 caps, 15 diodes, 10 transistors, 5 jumpers, 25 test
+       points), LM2596 + XL6009 + ESP32 DevKitC. Estimated $65 at hobby single-part prices, which isn't realistic for
+       Amazon packs.
+ v0.2: 16 small parts + one plug-in BSS138 module + 7 screw-terminal blocks on a half-size solderable breadboard,
+       plus off-the-shelf modules wired with screw terminals:
+   - Two high-side switches (VBB and VPP), 4 interlock transistors, 2 TX-inhibit transistors and 2 ARM jumpers
+     -> ONE P-FET switch fed through a 1x3 MODE header with one jumper cap (cap 1-2 = 12 V BOOT, 2-3 = 20 V PROG,
+     no cap = SAFE). Both-on is physically impossible: one cap can only bridge adjacent pins, pins 1 and 3 are never
+     adjacent, and pin 2 is shared.
+   - 2N3904 gate drivers + 12 V zeners -> one PC817 optocoupler + an equal 4.7k/4.7k gate divider. |Vgs| is half
+     the MODE voltage (about 6 V BOOT, 10 V PROG), so no zener is needed and the IRF9540N's +/-20 V limit holds even
+     if the boost runs away up to the TVS clamp.
+   - Discrete BSS138s on SOT-23 adapters -> the common 4-channel BSS138 level-shifter module (analysis in section 3).
+   - Hardware TX inhibit -> a passive 220 ohm series resistor (R7) that makes TX-during-HV harmless (section 4).
+   - Five ADC dividers with BAT85 clamps -> one 100k/10k divider (SENSE) on the MODE jumper output. It reads
+     SAFE/BOOT/PROG and the actual 12 V or 20 V before the switch is ever turned on. It costs 2 resistors and doubles
+     as the battery monitor in BOOT position.
+   - LM2596 + D3 into the ESP32 5V pin -> a fixed 12V->5V USB converter into the ESP32's own USB port (section 5).
+   - Removed: F2 PTC, C1-C14, D9/D10 back-feed diodes, JP1/JP2/JP3 (the RX pin is now chosen by which pigtail wire
+     goes into TB5; the 1k SCI-TX bias is fixed, as in V1.44), LED1/LED4 (modules have their own power LEDs),
+     25 test points (screw terminals serve as test points), 220 pF line caps C8/C9 (add back only if edges ring).
+   - Kept: 1 A input fuse, TVS on input (now P6KE24A, the same part as the VPP clamp: one part type), series
+     Schottky reverse-polarity protection, TVS clamp on the 20 V rail, series Schottky onto SCI-RX, an LED lit by the
+     switched node itself.
+   - New: hold-down rule that only <=5 V wires go to the ESP32; all 12/20 V nets stay on the switch board and its
+     screw terminals (v0.1 had the level shifters on jumper wires, where a loose 20 V wire could touch an ESP32 pin).
+
+======================================================================================================
+2. CUSTOM SWITCH BOARD - KEY NUMBERS (calculated, not measured)
+======================================================================================================
+ VBB at the PCM pin : VBAT - D2 (0.3-0.45 V at ~0.25 A) - Q1 (~0) - D4 (~0.25 V) = about VBAT - 0.6 V.
+                      13.0 V bench supply -> ~12.4 V; 12.4 V battery -> ~11.8 V. The reference flags VBB < 11.5 V [S4].
+ VPP at the PCM pin : 20.5 - D4 (~0.25 V) = ~20.2 V. Reference: ~20.6 V before its own series diode [S2].
+ Q1 gate            : Vgs = -(VCOM - Vce,sat)/2 = about -6 V (BOOT) / -10.1 V (PROG). IRF9540N Vgs(th) -2 to -4 V.
+                      If the XL6009 ran away and D3 clamped at up to ~33 V, |Vgs| would be ~16.5 V, still under 20 V.
+ U1 (PC817)         : LED (3.3 - 1.2)/220 = ~9.5 mA from IO25. Collector needs VCOM/9.4k = 2.2 mA (PROG), so
+                      CTR >= ~25 % is enough (PC817 min CTR is typically 50 %). Vceo 35 V > 20.5 V.
+                      Isolated: a floating GPIO at boot cannot light the LED, so no pull-down resistor is needed.
+ LED1               : (20.5 - 2)/4.7k = 3.9 mA in PROG, 2.2 mA in BOOT. Also discharges the SW node.
+ SENSE (IO34)       : VCOM/11: SAFE 0 V, BOOT ~1.12 V, PROG ~1.86 V. Reaches 3.3 V only at 36 V (beyond D3's clamp);
+                      the 100k top limits any clamp current to < 0.4 mA.
+ Switch timing (est): on = U1 a few us + gate discharge via R2 (Ciss ~1.3 nF) ~10-30 us; off = phototransistor
+                      turn-off ~10-50 us with a 5-9 k load + gate charge via R1 ~20-40 us. Both edges well under the
+                      1 ms target. Bench measurement with a scope is still wanted.
+ Line fall after off: SCI-RX falls toward 5 V through M1's 10k pull-up and the PCM's own pull-up (D4 blocks the
+                      SW-node path). tau = 10k x C_line: 1 nF -> 10 us, 10 nF -> 0.1 ms. v0.2 has no line ADC, so
+                      firmware must wait a fixed >= 2 ms after HV_EN low before transmitting.
+
+======================================================================================================
+3. BSS138 4-CHANNEL MODULE - DOES IT FIT THE DATA-PATH PROTECTION? (yes, with two caveats)
+======================================================================================================
+ What the module is: per channel, one BSS138 N-MOSFET with its gate tied to the LV reference, a 10k pull-up to LV on
+ the source side and a 10k pull-up to HV on the drain side [N3: "4 BSS138 FETs with 10K pullups"; N4: pins HV, LV,
+ 2x GND, HV1-4, LV1-4]. Pull-up values on generic clones are not guaranteed: the shopping-list check measures ~10k
+ HV->HV1 and LV->LV1 before use.
+ Why it protects the ESP32: the gate sits at 3.3 V (LV), so the FET can never pull its LV side above 3.3 V. With 12 or
+ 20 V on HV1, Vgs ~ 0 (FET off), the body diode is reverse-biased and Vds ~ 16.7 V, well inside the BSS138's 50 V
+ rating (v0.1 BOM: "N-MOSFET 50 V logic-level"). This is the same N-FET principle the reference uses: "Because of
+ the MOSFET's internal body diode, it natively blocks the 12V/20V programming voltages" [S8].
+ Caveat A - vendor rating: Adafruit states the board "works ... up to 10V on the high side" [N3]. That is the HV
+ reference supply, which we keep at 5 V. Pulling a data line to 20 V is outside the vendor's described use, though
+ inside the FET's ratings. That is why bench check 3 measures every ESP32 pin with 20 V applied.
+ Caveat B - built-in HV pull-ups: with 20 V on SCI-RX, HV1's 10k feeds (20-5)/10k = 1.5 mA back into the 5 V net.
+ That is harmless because the ESP32's own load (tens of mA) absorbs it and no reverse current reaches the USB source.
+ It can't be blocked with a diode on the module's shared HV pin: that would let one channel at 20 V pull the shared
+ rail, and through it the other channels (SCI-TX!), up to ~20 V. Unblockable but harmless, so accepted.
+ Caveat C - the TX channel cannot be gated off: the gate is hard-wired to LV, so v0.1's hardware TX inhibit is
+ impossible on the module. See section 4.
+ Reject TXS0108E/TXB0104 "level shifter" boards: they are auto-direction translator ICs rated for supplies up to
+ 5.5 V and would not survive 12/20 V on a pin. The listing must say BSS138 (2N7002 at 60 V is also fine).
+
+======================================================================================================
+4. TX WHILE 12/20 V IS ON - PASSIVE PROTECTION (R7 220 ohm)
+======================================================================================================
+ If firmware ever drives IO18 low while Q1 is on: M1 channel 1 conducts, but its source can only rise to about
+ 3.3 V - Vgs(on) ~ 1.6 V, so the current is limited to ~1.6 V / 220 ohm ~ 7 mA. BSS138 dissipation is
+ ~(20 - 1.6) V x 7 mA ~ 0.13 W (rated ~0.36 W in SOT-23). The 20 V source is stiff, so the line does not sag, and
+ IO18 never sees more than 3.3 V. The bytes are meaningless but nothing is damaged. Firmware must still never do it.
+ Cost of R7 in normal use: the low level rises by I x 220 ohm, where I = 0.33 mA (LV pull-up) + 0.5 mA (M1 HV pull-up)
+ + the PCM's own pull-up current (unknown). With a 4.7k PCM pull-up that is ~0.4 V; with 2.2k, ~0.6 V; with 1k,
+ ~1.2 V (marginal). See open question Q1.
+ Double fault (BSS138 shorted AND 20 V on): 20 V would reach IO18 through 220 ohm. Accepted as very unlikely (16.7 V
+ across a 50 V part). Bench check 3 would show it.
+
+======================================================================================================
+5. POWER ARCHITECTURE - WHY A USB CONVERTER INSTEAD OF THE LM2596
+======================================================================================================
+ Espressif's DevKitC V4 guide lists three "mutually exclusive" power inputs (micro-USB, 5V pin, 3V3 pin) and warns:
+ "The power supply must be provided using one and only one of the options above, otherwise the board and/or the power
+ supply source can be damaged." [N2]. v0.1 fed the 5V pin through a diode, which still let a laptop on USB and the
+ buck both feed the board. v0.2 feeds the ESP32 only through its USB port, from a fixed 12V->5V USB converter. The
+ laptop and the converter need the same single port, so they cannot both power it. There is also no pot that can
+ be mis-set and one less diode. The ESP32's 5V pin is then used only as the 5 V reference for M1-HV and the 1k bias
+ (R8).
+ Laptop protection is by rule (safety rule 3): Bluetooth for data; USB only to load firmware with the OBD plug
+ unplugged. A short from 12/20 V into the 5 V net while a laptop is on USB could reach the laptop. If the owner wants
+ USB data during flashing later, add a USB isolator (ADuM3160-type, ~$15-25) between the laptop and the ESP32.
+
+======================================================================================================
+6. ALTERNATIVES CONSIDERED AND REJECTED
+======================================================================================================
+ - TLP222A photorelay instead of Q1+U1+R1+R2 (one 4-pin part, isolated, fail-off): 60 V, 500 mA, RON 1 ohm typ/2 ohm
+   max, tON 0.8 ms typ/2 ms max, tOFF 0.1 ms typ/0.5 ms max (RL 200 ohm, VDD 20 V, IF 5 mA) [N1]. Rejected only
+   because the 2 ms worst-case turn-on misses the owner's 1 ms target. If ~2 ms turn-on is acceptable, it is the
+   obvious v0.3 simplification (3 fewer parts).
+ - Relay modules: 5-15 ms operate/release plus contact bounce, and many "5 V relay module" boards hold their IN pin at
+   5 V (above the ESP32's 3.3 V). Rejected.
+ - Ready-made MOSFET switch modules: the common Amazon ones (IRF520 / D4184 / "MOS trigger" boards) are low-side
+   switches. A high-side switch is needed to source 12/20 V onto the line. DC "SSR" bricks are slow and leaky, and
+   G3MB-202P-type SSRs are AC-only. None found that fits (a quick look, not an exhaustive search).
+ - MT3608 instead of XL6009: electrically adequate (load ~tens of mA) but less headroom (28 V max output, smaller
+   boards). Kept XL6009. Whichever is used: output capacitor rated >= 35 V.
+ - Hole-by-hole breadboard layout: not drawn. The module's header spacing and pin order vary by seller, so a layout
+   drawn now could be wrong. It can be drawn once the actual parts are in hand (the connection list plus the
+   schematic are enough for the friend).
+
+======================================================================================================
+7. SAFETY TRADE-OFFS MADE IN v0.2
+======================================================================================================
+ T1. One physical barrier (the MODE cap) instead of v0.1's two ARM jumpers + transistor interlock. Mitigations: one cap
+     cannot select both sources; no cap = no source; the cap is stored off the board; LED1 is lit by the switched node
+     itself; SENSE lets firmware refuse to switch if MODE doesn't match the request; bench check 4 proves SAFE.
+ T2. No hardware TX inhibit: R7 makes TX-during-HV harmless (section 4); firmware rule still applies.
+ T3. No line-voltage monitor: firmware waits a fixed >= 2 ms after switch-off (section 2).
+ T4. BSS138 module used with 20 V on a data line, beyond the vendor's described use but within FET ratings
+     (section 3); verified by bench check 3.
+ T5. Laptop protection is by rule, not isolation (section 5).
+ T6. Unchanged from v0.1: VBB is raw battery minus ~0.6 V, not regulated like the reference.
+
+======================================================================================================
+8. FIRMWARE RULES THIS HARDWARE RELIES ON (firmware not written yet)
+======================================================================================================
+ - IO25 (HV_EN) LOW at boot, on Bluetooth disconnect, on watchdog/brown-out. Max on-time: BOOT ~30 s, PROG per operation.
+ - Before HV_EN: read SENSE. Refuse unless it matches the request (BOOT 1.0-1.2 V on ADC, i.e. VBAT >= ~11.5 V at
+   COM; PROG 1.77-1.95 V, i.e. 19.5-21.5 V) [VBB/VPP low limits from S4].
+ - Never transmit while HV_EN is HIGH; after HV_EN LOW wait >= 2 ms before transmitting.
+ - Read-only builds: do not compile the PROG path at all, and keep the MODE cap off.
+ - UART2 via GPIO matrix on IO18/IO19 (avoids GPIO16/17), 7812.5 baud default, 62500 baud high-speed/bootstrap [S5-S8].
+ - Low-speed SCI: each request byte is echoed by the PCM; read the echo before the next byte (v0.1 note).
+
+======================================================================================================
+9. COST (approximate Amazon pack prices, Nov 2026, not quotes; see shopping_list.csv)
+======================================================================================================
+ Must buy (modules + specific parts) ................................ $92
+ Shop stock (resistors, LED, wire, jumper caps, fuse holder, fuse, cable) $51 - skip what you or the friend have
+ Optional project box ............................................... $12
+ Tools if not owned (meter $20, iron $25) ............................ not in totals
+ Typical spend $92-104; everything new $143 (skip the box then to stay under $150).
+
+======================================================================================================
+10. OPEN QUESTIONS
+======================================================================================================
+ Q1. PCM SCI-RX pull-up strength (sets the TX low level through R7). The friend can measure it: PCM powered, key on,
+     interface disconnected, meter on mA from the SCI-RX pin to GND (short-circuit current = 5 V / R_pullup). If it
+     is stronger than ~2k, reduce R7 to 100 ohm (fault current then ~15 mA / ~0.27 W in the BSS138: tighter).
+ Q2. Does the JTEC bootstrap or flash procedure care about switch timing in the 0.1-2 ms range? If not, the TLP222A
+     photorelay (section 6) simplifies the board.
+ Q3. Which RX pin, 6 or 12, does each PCM use? (Unchanged from v0.1; bench check 5 measures it.)
+ Q4. Is VBB = battery - 0.6 V enough for reliable bootstrap entry? (v0.1 Q3, unchanged.)
+ Q5. SCI-RX rise time at 62500 baud with only M1's 10k plus the PCM pull-up. If the edges are slow on a scope, add
+     4.7k from SCI_RX to +5V (back-feeds 3.2 mA at 20 V, still absorbed by the ESP32 load).
+ Q6. Clone BSS138 modules: confirm the FET marking and the 10k values on the actual boards bought.
+ Q7. DevKitC 5V pin as a 5 V reference: if the board has a VBUS diode, TB6 5V reads ~4.6-4.8 V (bench range widened to
+     4.5-5.3 V). Fine for the pull-ups; confirm.
+ Q8. esptool-js web page (https://espressif.github.io/esptool-js/) used in build step 2 for "Erase Flash": confirm it
+     is still the current Espressif tool before the build.
+ Q9. Ground loop: laptop on USB with the OBD connected joins laptop ground to vehicle ground. Avoided by rule 3.
+
+======================================================================================================
+11. SOURCES
+======================================================================================================
+ Reused from v0.1 (see ../design_notes.txt for full quotes):
+  [S2] ChryslerScanner V2.4 schematic   https://github.com/laszlodaniel/ChryslerScanner/tree/master/PCB/V240/ChryslerScanner_V240/schematic
+  [S4] ChryslerScanner V2 API reference https://github.com/laszlodaniel/ChryslerScanner/blob/master/Documentation/ChryslerScanner_V2_API_Reference.md
+  [S5] V1.44 User's Guide               https://github.com/laszlodaniel/ChryslerScanner/tree/master/Documentation
+  [S8] GitHub discussion #11            https://github.com/laszlodaniel/ChryslerScanner/discussions/11
+  [S11] US patent 5,555,498             https://patents.google.com/patent/US5555498
+  [S12] diag.net Chrysler PCM notes     https://diag.net/discussion/sxkghunpfaell9tzehmy95lvcp
+  [S13] Tindie scanner page             https://www.tindie.com/products/boundarycondition/chrysler-ccdsci-scanner/
+  Cited facts reused: 0-5 V SCI [S11]; PCM SCI-RX ~5 V key-on [S13]; tester supplies the SCI-TX pull-up (V1.44 1k)
+  [S5,S3]; 12 V bootstrap / 20 V programming applied to SCI-RX [S11,S9,S8]; 7812.5 / 62500 baud [S5-S8]; RX on pin 6
+  or 12, TX on pin 7 [S2,S6]; reads do not need VPP [S8].
+ New in v0.2:
+  [N1] Toshiba TLP222A datasheet       https://www.mouser.com/datasheet/2/408/TLP222A_datasheet_en_20190617-1134823.pdf
+  [N2] Espressif ESP32-DevKitC V4 user guide  https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html
+  [N3] Adafruit 757, 4-channel BSS138 level converter  https://www.adafruit.com/product/757
+  [N4] SparkFun bi-directional logic level converter hookup guide  https://learn.sparkfun.com/tutorials/bi-directional-logic-level-converter-hookup-guide/board-overview
+ Not verified online: Amazon prices and listings (typical values only), PC817 / IRF9540N / BSS138 ratings (standard
+ datasheet values from memory and the v0.1 BOM), and the TXS0108E supply limit.
+
+LICENCE: ChryslerScanner is GPL v3. v0.2 is an independent circuit; nothing was copied from it.

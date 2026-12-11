@@ -1,0 +1,75 @@
+JTEC SCI INTERFACE - BENCH TEST PROCEDURE  v0.1 DRAFT  2026-11-25
+DRAFT FOR REVIEW - NOT VERIFIED ON HARDWARE. Expected values are calculated, not measured.
+Lines marked STOP end the session until understood.
+
+STEP 0 - Equipment and rules
+  - Bench PSU 0-20 V with current limit; DMM; 2-channel oscilloscope (>= 20 MHz) strongly recommended.
+  - Dummy loads: 2.2 k 0.5 W, 390 ohm 2 W, 1 nF and 10 nF 50 V capacitors; jumper wires; OBD-II female breakout (check it has no clamp/TVS on pin 6: diag.net warns that many clip 20 V).
+  - Bring-up firmware (not written yet) must offer serial/BT commands: set VBB_EN / VPP_EN / TX_EN, read all 5 ADCs, send/receive UART2 bytes at 7812.5 and 62500 baud, and log timestamps.
+  - Record every measured value next to the expected one. Any STOP item ends the session until it is understood.
+
+STEP 1 - Visual check and module presets (nothing connected)
+  - Check the build against netlist.txt net by net. Check the band of every diode: D1/D4 band to the + rail; D2, D3, D5, D6, D9, D10 band toward the arrow; D7/D8 band to the FET source; D11-D15 band to +3V3.
+  - Check pinouts: IRF9540N G-D-S, 2N3904 (by datasheet of the actual brand), BSS138 adapter pin map.
+  - Ohmmeter, unpowered: VBAT_P-GND, VPP-GND, +5V-GND, +3V3-GND are not shorts (electrolytics will charge).
+  - Power U2 alone from the PSU (12.6 V): adjust to 5.10 V +/- 0.05 V. Power U3 alone: adjust to 20.5 V +/- 0.1 V. Seal both pots (nail polish).
+
+STEP 2 - First power-up, ESP32 removed, all jumpers OFF (JP1-JP5)
+  - PSU 12.6 V, current limit 150 mA, into J1 pin 16 (+) and 4/5 (-) through the breakout.
+  - Expect: TP1 VBAT_F = 12.6 V; TP2 VBAT_P ~= 12.3 V (D2 drop); TP3 +5V = 5.10 V; TP5 VPP_RAW = 20.5 V; TP6 VPP ~= 20.5 V; TP7 VBB_SW and TP8 VPP_SW < 0.1 V; TP19 Q1_G ~ 0 V (JP4 off, so the source floats); TP20 Q2_G ~ 0 V. LED1 on, LED2/LED3 off. Record the supply current.
+  - Optional reverse-polarity check (PSU only, limit <= 100 mA, never a battery): swap leads briefly. Expect the PSU to current-limit (D1 conducting) and all rails at 0 V.
+  STOP: STOP if +5V or VPP are off by more than 0.2 V, or anything gets warm.
+
+STEP 3 - ESP32 inserted, default states
+  - Insert U1 (USB not connected). Expect TP4 +3V3 = 3.3 V +/- 0.1 V.
+  - Hold the DevKitC EN (reset) button and then release it while watching TP14 VBB_EN, TP15 VPP_EN and TP13 TXG on the scope: they must stay < 0.3 V through reset and boot. LED2/LED3 must not flash.
+  - Flash the bring-up firmware over USB (D3 isolates USB 5 V from the +5V rail). Repeat the reset check.
+  STOP: STOP if any enable line rises above 0.5 V during reset/boot.
+
+STEP 4 - VBB switch, interlock (JP4 ON, JP5 OFF, JP1/JP2 OFF)
+  - Idle: TP9 SCI_RX_LINE ~= 4.4 V (R23 via D9 into the 51.7k bleed). ADC_RXL ~= 0.40 V.
+  - VBB_EN = 1: TP7 VBB_SW ~= VBAT_P (12.3 V); TP19 Q1_G ~= 3.0 V; TP9 ~= 12.0 V; LED2 on; TP13 TXG < 0.2 V even with TX_EN = 1. ADC_VBB ~= 1.58 V, ADC_RXL ~= 1.09 V (compare with the DMM, +/- 3 %).
+  - Interlock: with VBB_EN = 1, also set VPP_EN = 1. VBB must turn OFF (LED2 off, TP9 back to ~4.4 V). Set VPP_EN = 0 and VBB turns back on. Then VBB_EN = 0.
+  - +5V (TP3) must not rise while TP9 is at 12 V (D9 blocking).
+  STOP: STOP if TXG stays high with VBB on, or +5V rises above 5.25 V.
+
+STEP 5 - VPP switch and 3.3 V protection (JP5 ON, JP4 OFF)
+  - VPP_EN = 1: TP8 VPP_SW ~= 20.5 V; TP20 Q2_G ~= 8.5 V (12 V zener clamp, 8.0-9.1 V); TP9 ~= 20.1 V; LED3 on; TXG < 0.2 V. ADC_VPP ~= 1.86 V, ADC_RXL ~= 1.83 V.
+  - With 20 V on the line, measure at the DevKitC header pins IO18, IO19, IO32, IO33, IO34, IO35, IO36: every one must be <= 3.3 V. Also TP11 TXS <= 3.3 V and TP12 RXS <= 3.3 V.
+  - Worst-case path test: wire TP9 to TP10 (SCI_RX_LINE to SCI_TX_LINE) with JP3 ON, then VPP_EN = 1. Expect TP10 ~= 20 V, TP12 RXS <= 3.3 V, IO19 <= 3.3 V, TP3 +5V unchanged (D10 blocking), ADC_TXL ~= 1.83 V. Remove the wire afterwards.
+  - Both enables = 1 -> both off.
+  STOP: STOP if any ESP32 pin exceeds 3.4 V, or +5V moves by more than 0.1 V.
+
+STEP 6 - Switching timing and dummy loads (scope)
+  - CH1 on TP15 VPP_EN (trigger), CH2 on TP9. Turn-on: time to 90 % of final value (requirement <= 1 ms; estimate < 30 us). Turn-off: time until TP9 < 6 V (estimate ~0.1-0.2 ms with no load). Repeat with TP14 for VBB.
+  - Load A: 2.2 k + 1 nF from TP9 to GND. Repeat both edges. Watch TP6 VPP droop (expect < 0.3 V).
+  - Load B: 390 ohm 2 W from TP9 to GND (~51 mA) for at most 5 s with VPP on. Expect VPP droop < 0.5 V, F2 not tripped, Q2 only slightly warm.
+  - Load C: 10 nF only from TP9 to GND (slow capacitive input). Turn-off fall to < 6 V should be ~0.6 ms (estimate). This shows why firmware must poll ADC_RXL instead of using a fixed delay.
+  - Firmware check: log the time between VPP_EN = 0 and ADC_RXL < 6 V, and compare it with the scope.
+  STOP: STOP if any turn-on or turn-off exceeds 1 ms without the 10 nF load.
+
+STEP 7 - Data path loopback (no PCM; JP1, JP2 OFF; JP3 ON; JP4, JP5 OFF)
+  - Wire TP9 to TP10. TX_EN = 1. Send 0x00-0xFF and 0x55/0xAA patterns at 7812.5 and at 62500 baud; every byte must come back (100 %).
+  - Scope TP9: high >= 4.3 V, low <= 0.6 V, rise time (10-90 %) < 3 us at 62500 baud.
+  - TX_EN = 0: transmit again; the line must stay high and nothing may be received.
+  - With VBB_EN = 1 (JP4 ON): transmit; the line stays at ~12 V, TXS stays <= 3.3 V, nothing is driven.
+
+STEP 8a - Spare PCM: find the SCI pins (interface NOT connected)
+  - Wire the spare PCM to the breakout using the factory wiring diagram for THAT PCM. The pinout in GitHub discussion #8 (C3-27 TX, C3-29 RX, C1-2 ign, C1-22 batt, C1-31/32 gnd) is an example from another unit, not a verified pinout.
+  - Power the PCM (battery + ignition feed from the PSU, 12.6 V). With the 'key' ON, measure OBD 6, 12 and 7 to GND. The PCM SCI-RX pin should read ~5 V ('verify your SCI-bus RX-pin has 5V on ignition').
+  - Set JP1 to the pin that reads ~5 V; JP2 = pin 7. Write it down for this PCM. Repeat for the 1998 PCM: the 1997 spare may not match it.
+  STOP: STOP if both or neither of pins 6/12 read ~5 V; ask before going on.
+
+STEP 8b - Spare PCM: normal-mode read-only communication
+  - JP4 OFF, JP5 OFF (VBB and VPP physically disconnected). Use a firmware build without the VPP command. JP3 ON.
+  - UART2 7812.5 8N1, TX_EN = 1. Send only read requests from the V1.44 User's Guide, for example 0x14 0x0A (battery voltage) and 0x10 (fault code list). Each byte should be echoed, then answered.
+  - Never send 0x13 (actuator tests), 0x17 (erase codes), 0x18, 0x19, or any write/configure request.
+  - Scope TP9/TP10 during traffic: clean 0/5 V levels, no ringing above 5.5 V.
+
+STEP 8c - Spare PCM: bootstrap-entry check (VBB only, no code upload)
+  - JP4 ON, JP5 OFF. Key OFF and wait 15 s. VBB_EN = 1 and confirm ADC_VBB/ADC_RXL (~battery - 0.4 V). Key ON. Watch for 0x00 on RX, then VBB_EN = 0 straight away. Wait for ADC_RXL < 6 V, TX_EN = 1, UART 62500, send 0x7F, and expect 0x06 (per discussion #11).
+  - Then STOP: key OFF, wait 15 s. No seed/key, no bootloader upload in this hardware test. In bootstrap mode the PCM does not run engine control: bench only.
+  - Scope: CH1 TP14 VBB_EN, CH2 TP9. Record the VBB on-time and the line fall time.
+
+STEP 8d - Later, separate review: full flash READ
+  - Uploading the GPL bootloader/read workers to RAM and dumping flash (VPP still OUT; reads do not need VPP per the maintainer) is firmware work. It gets its own review. Flashing (VPP) is out of scope for this package.
