@@ -1,1914 +1,1914 @@
 [
-{
-"id": "01",
-"ram": "0x0888",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "02",
-"ram": "0x088F",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "03",
-"ram": "0x0A1E",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "04",
-"ram": "0x0A1F",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "05",
-"ram": "0x0A20",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "06",
-"ram": "0x0169",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "07",
-"ram": "0x016A",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "08",
-"ram": "0x016B",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "09",
-"ram": "0x016C",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "0a",
-"ram": "0x005C",
-"width": 2,
-"name": "engine_speed",
-"decode": "AB/8 rpm (word, low byte id 0b)",
-"confidence": "confirmed"
-},
-{
-"id": "0b",
-"ram": "0x005D",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "0c",
-"ram": "0x013A",
-"width": 2,
-"name": "vehicle_speed",
-"decode": "AB/64 mph (word, low byte id 0d)",
-"confidence": "confirmed"
-},
-{
-"id": "0d",
-"ram": "0x013B",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "0e",
-"ram": "0x0110",
-"width": 1,
-"name": "switch_state_1",
-"decode": "bit field: run/crank, PN, brake, A/C req etc ($110)",
-"confidence": "likely"
-},
-{
-"id": "0f",
-"ram": "0x0174",
-"width": 1,
-"name": "battery_voltage",
-"decode": "A*0.0625 V ($174)",
-"confidence": "confirmed"
-},
-{
-"id": "10",
-"ram": "0x0361",
-"width": 1,
-"name": "batt/ambient_sensor_V",
-"decode": "A*5/255 V",
-"confidence": "confirmed"
-},
-{
-"id": "11",
-"ram": "0x0362",
-"width": 1,
-"name": "batt/ambient_temp",
-"decode": "A-64 degC",
-"confidence": "confirmed"
-},
-{
-"id": "12",
-"ram": "0x0036",
-"width": 1,
-"name": "throttle_sensor_V",
-"decode": "A*5/255 V ($36)",
-"confidence": "confirmed"
-},
-{
-"id": "13",
-"ram": "0x0803",
-"width": 1,
-"name": "min_throttle_V",
-"decode": "A*5/255 V",
-"confidence": "confirmed"
-},
-{
-"id": "14",
-"ram": "0x00AF",
-"width": 1,
-"name": "calc_throttle_V",
-"decode": "A*5/255 V",
-"confidence": "confirmed"
-},
-{
-"id": "15",
-"ram": "0x0366",
-"width": 1,
-"name": "coolant_sensor_V",
-"decode": "A*5/255 V ($366)",
-"confidence": "confirmed"
-},
-{
-"id": "16",
-"ram": "0x00A8",
-"width": 1,
-"name": "coolant_temp",
-"decode": "A-64 degC ($A8)",
-"confidence": "confirmed"
-},
-{
-"id": "17",
-"ram": "0x0046",
-"width": 1,
-"name": "map_sensor_V",
-"decode": "A*5/255 V ($46 hi)",
-"confidence": "confirmed"
-},
-{
-"id": "18",
-"ram": "0x009D",
-"width": 1,
-"name": "map_kpa",
-"decode": "A*0.412 kPa ($9D)",
-"confidence": "confirmed"
-},
-{
-"id": "19",
-"ram": "0x0804",
-"width": 1,
-"name": "baro_kpa",
-"decode": "A*0.412 kPa ($804)",
-"confidence": "confirmed"
-},
-{
-"id": "1a",
-"ram": "0x0134",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "1b",
-"ram": "0x0038",
-"width": 1,
-"name": "o2_upstream_V",
-"decode": "A*5/255 V ($38 hi)",
-"confidence": "confirmed"
-},
-{
-"id": "1c",
-"ram": "0x003A",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "1d",
-"ram": "0x0367",
-"width": 1,
-"name": "iat_sensor_V",
-"decode": "A*5/255 V",
-"confidence": "confirmed"
-},
-{
-"id": "1e",
-"ram": "0x00A7",
-"width": 1,
-"name": "iat_temp",
-"decode": "A-64 degC ($A7)",
-"confidence": "confirmed"
-},
-{
-"id": "1f",
-"ram": "0x004C",
-"width": 1,
-"name": "knock_sensor_V",
-"decode": "A*5/255 V",
-"confidence": "confirmed"
-},
-{
-"id": "20",
-"ram": "0x004E",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "21",
-"ram": "0x0044",
-"width": 1,
-"name": "cruise_switch_V",
-"decode": "A*5/255 V",
-"confidence": "confirmed"
-},
-{
-"id": "22",
-"ram": "0x0046",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "23",
-"ram": "0x0306",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "24",
-"ram": "0x0307",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "25",
-"ram": "0x08AE",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "26",
-"ram": "0x004A",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "27",
-"ram": "0x02B8",
-"width": 2,
-"name": "injector_pw",
-"decode": "AB/256 ms (word, low id 28) ($2B8)",
-"confidence": "confirmed"
-},
-{
-"id": "28",
-"ram": "0x02B9",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "29",
-"ram": "0x02BA",
-"width": 2,
-"name": "injector_pw_2",
-"decode": "AB/256 ms (word $2BA)",
-"confidence": "likely"
-},
-{
-"id": "2a",
-"ram": "0x02BB",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "2b",
-"ram": "0x0285",
-"width": 1,
-"name": "ltft",
-"decode": "signed A*0.196 % ($285)",
-"confidence": "confirmed"
-},
-{
-"id": "2c",
-"ram": "0x0287",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "2d",
-"ram": "0x02B6",
-"width": 2,
-"name": "adaptive/ltft_word",
-"decode": "word $2B6",
-"confidence": "likely"
-},
-{
-"id": "2e",
-"ram": "0x02B7",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "2f",
-"ram": "0x0449",
-"width": 1,
-"name": "spark_advance",
-"decode": "signed A*0.5 deg ($449)",
-"confidence": "confirmed"
-},
-{
-"id": "30",
-"ram": "0x04D5",
-"width": 1,
-"name": "knock_retard_PLACEHOLDER",
-"decode": "NOT REAL: $4D5 is a toggle byte (com each pass, bset F0); answers 0F/F0 alternately. No knock-retard value exists in F4.",
-"confidence": "confirmed"
-},
-{
-"id": "31",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "32",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "33",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "34",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "35",
-"ram": "0x0121",
-"width": 2,
-"name": "target_idle",
-"decode": "AB/8 rpm (word, low id 36) ($121)",
-"confidence": "confirmed"
-},
-{
-"id": "36",
-"ram": "0x0122",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "37",
-"ram": "0x0690",
-"width": 1,
-"name": "target_iac_steps",
-"decode": "A ($690) commanded idle-air motor position",
-"confidence": "confirmed"
-},
-{
-"id": "38",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "39",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "3a",
-"ram": "0x0360",
-"width": 1,
-"name": "charging_voltage_target",
-"decode": "A*0.0625 V ($360)",
-"confidence": "confirmed"
-},
-{
-"id": "3b",
-"ram": "0x05E9",
-"width": 1,
-"name": "cruise_set_speed",
-"decode": "A*0.5 mph ($5E9)",
-"confidence": "confirmed"
-},
-{
-"id": "3c",
-"ram": "0x010C",
-"width": 1,
-"name": "switch_state_2",
-"decode": "bit field $10C (sensor-fault / loop flags)",
-"confidence": "likely"
-},
-{
-"id": "3d",
-"ram": "0x035F",
-"width": 1,
-"name": "io_state_byte",
-"decode": "composite $35F (built at 12E42 from $10B/$570/$7A41)",
-"confidence": "likely"
-},
-{
-"id": "3e",
-"ram": "0x0811",
-"width": 1,
-"name": "actual_iac_steps",
-"decode": "A ($811) actual idle-air motor position",
-"confidence": "confirmed"
-},
-{
-"id": "3f",
-"ram": "0x08E6",
-"width": 1,
-"name": "flag_byte_8E6",
-"decode": "$8E6 nibble flags",
-"confidence": "likely"
-},
-{
-"id": "40",
-"ram": "0x06EE",
-"width": 1,
-"name": "relay/output_state",
-"decode": "$6EE bit field (ASD/fuel-pump/etc. output drivers)",
-"confidence": "likely"
-},
-{
-"id": "41",
-"ram": "0x0112",
-"width": 1,
-"name": "flag_112",
-"decode": "$112 bit field",
-"confidence": "likely"
-},
-{
-"id": "42",
-"ram": "0x017B",
-"width": 1,
-"name": "flag_17B",
-"decode": "$17B bit field",
-"confidence": "likely"
-},
-{
-"id": "43",
-"ram": "0x0938",
-"width": 1,
-"name": "adaptive_cell_id",
-"decode": "A ($938) active fuel adaptive cell",
-"confidence": "confirmed"
-},
-{
-"id": "44",
-"ram": "0x0293",
-"width": 1,
-"name": "stft",
-"decode": "signed A*0.196 % ($293)",
-"confidence": "confirmed"
-},
-{
-"id": "45",
-"ram": "0x0294",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "46",
-"ram": "0x0295",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "47",
-"ram": "0x0296",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "48",
-"ram": "0x003C",
-"width": 1,
-"name": "o2_downstream_V",
-"decode": "A*5/255 V ($3C hi)",
-"confidence": "confirmed"
-},
-{
-"id": "49",
-"ram": "0x003E",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "4a",
-"ram": "0x02A4",
-"width": 1,
-"name": "closed_loop_timer",
-"decode": "A*0.0535 min ($2A4)",
-"confidence": "confirmed"
-},
-{
-"id": "4b",
-"ram": "0x0098",
-"width": 2,
-"name": "time_from_start",
-"decode": "AB*0.000209 min (word, low id 4c) ($98)",
-"confidence": "confirmed"
-},
-{
-"id": "4c",
-"ram": "0x0099",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "4d",
-"ram": "0x0A19",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "4e",
-"ram": "0x02DE",
-"width": 1,
-"name": "flag_2DE",
-"decode": "$2DE bit field",
-"confidence": "likely"
-},
-{
-"id": "4f",
-"ram": "0x0820",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "50",
-"ram": "0x0821",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "51",
-"ram": "0x0824",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "52",
-"ram": "0x0825",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "53",
-"ram": "0x0828",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "54",
-"ram": "0x0829",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "55",
-"ram": "0x082C",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "56",
-"ram": "0x082D",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "57",
-"ram": "0x0830",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "58",
-"ram": "0x0831",
-"width": 1,
-"name": "ad_channel_hi",
-"decode": "raw A/D channel high byte ($831, block at 20300)",
-"confidence": "likely"
-},
-{
-"id": "59",
-"ram": "0x0834",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "5a",
-"ram": "0x0835",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "5b",
-"ram": "0x08C8",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "5c",
-"ram": "0x08C9",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "5d",
-"ram": "0x08CA",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "5e",
-"ram": "0x08CB",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "5f",
-"ram": "0x08CC",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "60",
-"ram": "0x08CD",
-"width": 1,
-"name": "ad_channel",
-"decode": "raw A/D channel ($8CD)",
-"confidence": "likely"
-},
-{
-"id": "61",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "62",
-"ram": "0x0901",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "63",
-"ram": "0x0902",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "64",
-"ram": "0x0903",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "65",
-"ram": "0x0904",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "66",
-"ram": "0x0905",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "67",
-"ram": "0x0906",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "68",
-"ram": "0x0907",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "69",
-"ram": "0x0908",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "6a",
-"ram": "0x0909",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "6b",
-"ram": "0x090A",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "6c",
-"ram": "0x090B",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "6d",
-"ram": "0x090C",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "6e",
-"ram": "0x090D",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "6f",
-"ram": "0x090E",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "70",
-"ram": "0x0917",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "71",
-"ram": "0x0918",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "72",
-"ram": "0x0919",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "73",
-"ram": "0x0808",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "74",
-"ram": "0x0889",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "75",
-"ram": "0x088A",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "76",
-"ram": "0x088B",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "77",
-"ram": "0x088C",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "78",
-"ram": "0x088D",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "79",
-"ram": "0x088E",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "7a",
-"ram": "0x0138",
-"width": 2,
-"name": "counter_138",
-"decode": "word $138 (stx at 2B07E)",
-"confidence": "likely"
-},
-{
-"id": "7b",
-"ram": "0x0139",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "7c",
-"ram": "0x091C",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "7d",
-"ram": "0x091D",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "7e",
-"ram": "0x091E",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "7f",
-"ram": "0x091F",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "80",
-"ram": "0x0920",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "81",
-"ram": "0x0921",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "82",
-"ram": "0x0922",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "83",
-"ram": "0x0923",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "84",
-"ram": "0x0924",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "85",
-"ram": "0x0925",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "86",
-"ram": "0x0926",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "87",
-"ram": "0x0927",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "88",
-"ram": "0x0928",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "89",
-"ram": "0x0929",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "8a",
-"ram": "0x0932",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "8b",
-"ram": "0x0933",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "8c",
-"ram": "0x0934",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "8d",
-"ram": "0x010D",
-"width": 1,
-"name": "flag_10D",
-"decode": "$10D output/driver bit field",
-"confidence": "likely"
-},
-{
-"id": "8e",
-"ram": "0x041C",
-"width": 2,
-"name": "counter_41C",
-"decode": "word $41C (misc counter)",
-"confidence": "likely"
-},
-{
-"id": "8f",
-"ram": "0x041D",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "90",
-"ram": "0x0809",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "91",
-"ram": "0x080A",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "92",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "93",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "94",
-"ram": "0x02E1",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "95",
-"ram": "0x02E2",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "96",
-"ram": "0x0048",
-"width": 1,
-"name": "o2_rear_alt_V",
-"decode": "A*5/255 V ($48)",
-"confidence": "likely"
-},
-{
-"id": "97",
-"ram": "0x02A6",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "98",
-"ram": "0x0364",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "99",
-"ram": "0x0363",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "9a",
-"ram": "0x049F",
-"width": 1,
-"name": "temp_est_49F",
-"decode": "A ($49F) coolant/temperature working copy",
-"confidence": "likely"
-},
-{
-"id": "9b",
-"ram": "0x04A0",
-"width": 1,
-"name": "temp_est_4A0",
-"decode": "A ($4A0): temperature ESTIMATED from coolant $A8 via table 0xA36A (no real trans-temp sensor); -64 degC offset",
-"confidence": "likely"
-},
-{
-"id": "9c",
-"ram": "0x080B",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "9d",
-"ram": "0x091A",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "9e",
-"ram": "0x0935",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "9f",
-"ram": "0x090F",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "a0",
-"ram": "0x0910",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "a1",
-"ram": "0x092A",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "a2",
-"ram": "0x092B",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "a3",
-"ram": "0x0671",
-"width": 1,
-"name": "flag_671",
-"decode": "$671 bit field",
-"confidence": "likely"
-},
-{
-"id": "a4",
-"ram": "0x0672",
-"width": 1,
-"name": "flag_672",
-"decode": "$672 bit field",
-"confidence": "likely"
-},
-{
-"id": "a5",
-"ram": "0x066F",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "a6",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "a7",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "a8",
-"ram": "0x0911",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "a9",
-"ram": "0x0912",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "aa",
-"ram": "0x0913",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ab",
-"ram": "0x0914",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ac",
-"ram": "0x0915",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ad",
-"ram": "0x0916",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ae",
-"ram": "0x092C",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "af",
-"ram": "0x092D",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "b0",
-"ram": "0x092E",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "b1",
-"ram": "0x092F",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "b2",
-"ram": "0x0930",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "b3",
-"ram": "0x0931",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "b4",
-"ram": "0x01BD",
-"width": 1,
-"name": "knock_counts_1BD",
-"decode": "$1BD knock-system working byte",
-"confidence": "likely"
-},
-{
-"id": "b5",
-"ram": "0x00B5",
-"width": 1,
-"name": "knock_flag_B5",
-"decode": "$B5 bit field",
-"confidence": "likely"
-},
-{
-"id": "b6",
-"ram": "0x01B3",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "b7",
-"ram": "0x06AE",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "b8",
-"ram": "0x01B4",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "b9",
-"ram": "0x01B5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ba",
-"ram": "0x01B6",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "bb",
-"ram": "0x0822",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "bc",
-"ram": "0x0823",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "bd",
-"ram": "0x0826",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "be",
-"ram": "0x0827",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "bf",
-"ram": "0x082A",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c0",
-"ram": "0x082B",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c1",
-"ram": "0x082E",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c2",
-"ram": "0x082F",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c3",
-"ram": "0x0832",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c4",
-"ram": "0x0833",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c5",
-"ram": "0x0836",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c6",
-"ram": "0x0837",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c7",
-"ram": "0x01D4",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c8",
-"ram": "0x01D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "c9",
-"ram": "0x01D6",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ca",
-"ram": "0x01D7",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "cb",
-"ram": "0x01D8",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "cc",
-"ram": "0x01D9",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "cd",
-"ram": "0x01DA",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ce",
-"ram": "0x01DB",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "cf",
-"ram": "0x01DC",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "d0",
-"ram": "0x01DD",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "d1",
-"ram": "0x0838",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "d2",
-"ram": "0x01E9",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "d3",
-"ram": "0x01EA",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "d4",
-"ram": "0x0605",
-"width": 1,
-"name": "trans_flag_605",
-"decode": "$605 shift/solenoid bit field",
-"confidence": "likely"
-},
-{
-"id": "d5",
-"ram": "0x0A18",
-"width": 1,
-"name": "state_A18",
-"decode": "$A18 run-state bit field",
-"confidence": "likely"
-},
-{
-"id": "d6",
-"ram": "0x03D3",
-"width": 1,
-"name": "tcc/gear_flags",
-"decode": "$3D3 bit field: bit6=engine-running flag, TCC/lockup & sync bits",
-"confidence": "likely"
-},
-{
-"id": "d7",
-"ram": "0x08A0",
-"width": 1,
-"name": "flag_8A0",
-"decode": "$8A0 bit field",
-"confidence": "likely"
-},
-{
-"id": "d8",
-"ram": "0x08CE",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "d9",
-"ram": "0x08CF",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "da",
-"ram": "0x08D0",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "db",
-"ram": "0x08D1",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "dc",
-"ram": "0x08D2",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "dd",
-"ram": "0x08D3",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "de",
-"ram": "0x06CE",
-"width": 1,
-"name": "fuel_level_sender_V",
-"decode": "A*5/255 V ($6CE)  (note: capture used 'de' for fuel sender)",
-"confidence": "confirmed"
-},
-{
-"id": "df",
-"ram": "0x04CF",
-"width": 1,
-"name": "fuel_level_pct_or_count",
-"decode": "$4CF fuel-level working byte",
-"confidence": "likely"
-},
-{
-"id": "e0",
-"ram": "0x0513",
-"width": 1,
-"name": "fuel_used/level_513",
-"decode": "$513 bit/working byte",
-"confidence": "likely"
-},
-{
-"id": "e1",
-"ram": "0x0652",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "e2",
-"ram": "0x0470",
-"width": 2,
-"name": "word_470",
-"decode": "word $470 (A/D or IAC related)",
-"confidence": "likely"
-},
-{
-"id": "e3",
-"ram": "0x08BA",
-"width": 1,
-"name": "engine_load",
-"decode": "A*100/255 % ($8BA)",
-"confidence": "confirmed"
-},
-{
-"id": "e4",
-"ram": "0x0839",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "e5",
-"ram": "0x0A1B",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "e6",
-"ram": "0x0040",
-"width": 1,
-"name": "switch_state_40",
-"decode": "$40 input bit field",
-"confidence": "likely"
-},
-{
-"id": "e7",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "e8",
-"ram": "0x0A1A",
-"width": 1,
-"name": "flag_A1A",
-"decode": "$A1A bit field (cam/sync & misc)",
-"confidence": "likely"
-},
-{
-"id": "e9",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ea",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "eb",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ec",
-"ram": "0x017C",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ed",
-"ram": "0x0116",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-},
-{
-"id": "ee",
-"ram": "0x0057",
-"width": 1,
-"name": "word_57",
-"decode": "$57 (low byte of counter $56)",
-"confidence": "likely"
-},
-{
-"id": "ef",
-"ram": "0x04D5",
-"width": 1,
-"name": "unknown",
-"decode": "",
-"confidence": "likely"
-}
+ {
+  "id": "01",
+  "ram": "0x0888",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "02",
+  "ram": "0x088F",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "03",
+  "ram": "0x0A1E",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "04",
+  "ram": "0x0A1F",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "05",
+  "ram": "0x0A20",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "06",
+  "ram": "0x0169",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "07",
+  "ram": "0x016A",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "08",
+  "ram": "0x016B",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "09",
+  "ram": "0x016C",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "0a",
+  "ram": "0x005C",
+  "width": 2,
+  "name": "engine_speed",
+  "decode": "AB/8 rpm (word, low byte id 0b)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "0b",
+  "ram": "0x005D",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "0c",
+  "ram": "0x013A",
+  "width": 2,
+  "name": "vehicle_speed",
+  "decode": "AB/64 mph (word, low byte id 0d)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "0d",
+  "ram": "0x013B",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "0e",
+  "ram": "0x0110",
+  "width": 1,
+  "name": "switch_state_1",
+  "decode": "bit field: run/crank, PN, brake, A/C req etc ($110)",
+  "confidence": "likely"
+ },
+ {
+  "id": "0f",
+  "ram": "0x0174",
+  "width": 1,
+  "name": "battery_voltage",
+  "decode": "A*0.0625 V ($174)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "10",
+  "ram": "0x0361",
+  "width": 1,
+  "name": "batt/ambient_sensor_V",
+  "decode": "A*5/255 V",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "11",
+  "ram": "0x0362",
+  "width": 1,
+  "name": "batt/ambient_temp",
+  "decode": "A-64 degC",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "12",
+  "ram": "0x0036",
+  "width": 1,
+  "name": "throttle_sensor_V",
+  "decode": "A*5/255 V ($36)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "13",
+  "ram": "0x0803",
+  "width": 1,
+  "name": "min_throttle_V",
+  "decode": "A*5/255 V",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "14",
+  "ram": "0x00AF",
+  "width": 1,
+  "name": "calc_throttle_V",
+  "decode": "A*5/255 V",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "15",
+  "ram": "0x0366",
+  "width": 1,
+  "name": "coolant_sensor_V",
+  "decode": "A*5/255 V ($366)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "16",
+  "ram": "0x00A8",
+  "width": 1,
+  "name": "coolant_temp",
+  "decode": "A-64 degC ($A8)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "17",
+  "ram": "0x0046",
+  "width": 1,
+  "name": "map_sensor_V",
+  "decode": "A*5/255 V ($46 hi)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "18",
+  "ram": "0x009D",
+  "width": 1,
+  "name": "map_kpa",
+  "decode": "A*0.412 kPa ($9D)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "19",
+  "ram": "0x0804",
+  "width": 1,
+  "name": "baro_kpa",
+  "decode": "A*0.412 kPa ($804)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "1a",
+  "ram": "0x0134",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "1b",
+  "ram": "0x0038",
+  "width": 1,
+  "name": "o2_upstream_V",
+  "decode": "A*5/255 V ($38 hi)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "1c",
+  "ram": "0x003A",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "1d",
+  "ram": "0x0367",
+  "width": 1,
+  "name": "iat_sensor_V",
+  "decode": "A*5/255 V",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "1e",
+  "ram": "0x00A7",
+  "width": 1,
+  "name": "iat_temp",
+  "decode": "A-64 degC ($A7)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "1f",
+  "ram": "0x004C",
+  "width": 1,
+  "name": "knock_sensor_V",
+  "decode": "A*5/255 V",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "20",
+  "ram": "0x004E",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "21",
+  "ram": "0x0044",
+  "width": 1,
+  "name": "cruise_switch_V",
+  "decode": "A*5/255 V",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "22",
+  "ram": "0x0046",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "23",
+  "ram": "0x0306",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "24",
+  "ram": "0x0307",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "25",
+  "ram": "0x08AE",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "26",
+  "ram": "0x004A",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "27",
+  "ram": "0x02B8",
+  "width": 2,
+  "name": "injector_pw",
+  "decode": "AB/256 ms (word, low id 28) ($2B8)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "28",
+  "ram": "0x02B9",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "29",
+  "ram": "0x02BA",
+  "width": 2,
+  "name": "injector_pw_2",
+  "decode": "AB/256 ms (word $2BA)",
+  "confidence": "likely"
+ },
+ {
+  "id": "2a",
+  "ram": "0x02BB",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "2b",
+  "ram": "0x0285",
+  "width": 1,
+  "name": "ltft",
+  "decode": "signed A*0.196 % ($285)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "2c",
+  "ram": "0x0287",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "2d",
+  "ram": "0x02B6",
+  "width": 2,
+  "name": "adaptive/ltft_word",
+  "decode": "word $2B6",
+  "confidence": "likely"
+ },
+ {
+  "id": "2e",
+  "ram": "0x02B7",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "2f",
+  "ram": "0x0449",
+  "width": 1,
+  "name": "spark_advance",
+  "decode": "signed A*0.5 deg ($449)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "30",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "knock_retard_PLACEHOLDER",
+  "decode": "NOT REAL: $4D5 is a toggle byte (com each pass, bset F0); answers 0F/F0 alternately. No knock-retard value exists in F4.",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "31",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "32",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "33",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "34",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "35",
+  "ram": "0x0121",
+  "width": 2,
+  "name": "target_idle",
+  "decode": "AB/8 rpm (word, low id 36) ($121)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "36",
+  "ram": "0x0122",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "37",
+  "ram": "0x0690",
+  "width": 1,
+  "name": "target_iac_steps",
+  "decode": "A ($690) commanded idle-air motor position",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "38",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "o2_up_bank1_V",
+  "decode": "A*5/255 V ($38) O2 upstream bank1",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "39",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "3a",
+  "ram": "0x0360",
+  "width": 1,
+  "name": "charging_voltage_target",
+  "decode": "A*0.0625 V ($360)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "3b",
+  "ram": "0x05E9",
+  "width": 1,
+  "name": "cruise_set_speed",
+  "decode": "A*0.5 mph ($5E9)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "3c",
+  "ram": "0x010C",
+  "width": 1,
+  "name": "switch_state_2",
+  "decode": "bit field $10C (sensor-fault / loop flags)",
+  "confidence": "likely"
+ },
+ {
+  "id": "3d",
+  "ram": "0x035F",
+  "width": 1,
+  "name": "io_state_byte",
+  "decode": "composite $35F (built at 12E42 from $10B/$570/$7A41)",
+  "confidence": "likely"
+ },
+ {
+  "id": "3e",
+  "ram": "0x0811",
+  "width": 1,
+  "name": "actual_iac_steps",
+  "decode": "A ($811) actual idle-air motor position",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "3f",
+  "ram": "0x08E6",
+  "width": 1,
+  "name": "o2_down_bank1_V",
+  "decode": "A*5/255 V ($3C) O2 downstream bank1",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "40",
+  "ram": "0x06EE",
+  "width": 1,
+  "name": "relay/output_state",
+  "decode": "$6EE bit field (ASD/fuel-pump/etc. output drivers)",
+  "confidence": "likely"
+ },
+ {
+  "id": "41",
+  "ram": "0x0112",
+  "width": 1,
+  "name": "flag_112",
+  "decode": "$112 bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "42",
+  "ram": "0x017B",
+  "width": 1,
+  "name": "flag_17B",
+  "decode": "$17B bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "43",
+  "ram": "0x0938",
+  "width": 1,
+  "name": "adaptive_cell_id",
+  "decode": "A ($938) active fuel adaptive cell",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "44",
+  "ram": "0x0293",
+  "width": 1,
+  "name": "stft",
+  "decode": "signed A*0.196 % ($293)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "45",
+  "ram": "0x0294",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "46",
+  "ram": "0x0295",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "47",
+  "ram": "0x0296",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "48",
+  "ram": "0x003C",
+  "width": 1,
+  "name": "o2_down_bank1_V2",
+  "decode": "A*5/255 V ($3C) O2 downstream bank1",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "49",
+  "ram": "0x003E",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "4a",
+  "ram": "0x02A4",
+  "width": 1,
+  "name": "closed_loop_timer",
+  "decode": "A*0.0535 min ($2A4)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "4b",
+  "ram": "0x0098",
+  "width": 2,
+  "name": "time_from_start",
+  "decode": "AB*0.000209 min (word, low id 4c) ($98)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "4c",
+  "ram": "0x0099",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "4d",
+  "ram": "0x0A19",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "4e",
+  "ram": "0x02DE",
+  "width": 1,
+  "name": "flag_2DE",
+  "decode": "$2DE bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "4f",
+  "ram": "0x0820",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "50",
+  "ram": "0x0821",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "51",
+  "ram": "0x0824",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "52",
+  "ram": "0x0825",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "53",
+  "ram": "0x0828",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "54",
+  "ram": "0x0829",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "55",
+  "ram": "0x082C",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "56",
+  "ram": "0x082D",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "57",
+  "ram": "0x0830",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "58",
+  "ram": "0x0831",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "59",
+  "ram": "0x0834",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "5a",
+  "ram": "0x0835",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "5b",
+  "ram": "0x08C8",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "5c",
+  "ram": "0x08C9",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "5d",
+  "ram": "0x08CA",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "5e",
+  "ram": "0x08CB",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "5f",
+  "ram": "0x08CC",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "60",
+  "ram": "0x08CD",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "61",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "62",
+  "ram": "0x0901",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "63",
+  "ram": "0x0902",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "64",
+  "ram": "0x0903",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "65",
+  "ram": "0x0904",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "66",
+  "ram": "0x0905",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "67",
+  "ram": "0x0906",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "68",
+  "ram": "0x0907",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "69",
+  "ram": "0x0908",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "6a",
+  "ram": "0x0909",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "6b",
+  "ram": "0x090A",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "6c",
+  "ram": "0x090B",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "6d",
+  "ram": "0x090C",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "6e",
+  "ram": "0x090D",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "6f",
+  "ram": "0x090E",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "70",
+  "ram": "0x0917",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "71",
+  "ram": "0x0918",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "72",
+  "ram": "0x0919",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "73",
+  "ram": "0x0808",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "74",
+  "ram": "0x0889",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "75",
+  "ram": "0x088A",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "76",
+  "ram": "0x088B",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "77",
+  "ram": "0x088C",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "78",
+  "ram": "0x088D",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "79",
+  "ram": "0x088E",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "7a",
+  "ram": "0x0138",
+  "width": 2,
+  "name": "counter_138",
+  "decode": "word $138 (stx at 2B07E)",
+  "confidence": "likely"
+ },
+ {
+  "id": "7b",
+  "ram": "0x0139",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "7c",
+  "ram": "0x091C",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "7d",
+  "ram": "0x091D",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "7e",
+  "ram": "0x091E",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "7f",
+  "ram": "0x091F",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "80",
+  "ram": "0x0920",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "81",
+  "ram": "0x0921",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "82",
+  "ram": "0x0922",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "83",
+  "ram": "0x0923",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "84",
+  "ram": "0x0924",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "85",
+  "ram": "0x0925",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "86",
+  "ram": "0x0926",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "87",
+  "ram": "0x0927",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "88",
+  "ram": "0x0928",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "89",
+  "ram": "0x0929",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "8a",
+  "ram": "0x0932",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "8b",
+  "ram": "0x0933",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "8c",
+  "ram": "0x0934",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "8d",
+  "ram": "0x010D",
+  "width": 1,
+  "name": "flag_10D",
+  "decode": "$10D output/driver bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "8e",
+  "ram": "0x041C",
+  "width": 2,
+  "name": "counter_41C",
+  "decode": "word $41C (misc counter)",
+  "confidence": "likely"
+ },
+ {
+  "id": "8f",
+  "ram": "0x041D",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "90",
+  "ram": "0x0809",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "91",
+  "ram": "0x080A",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "92",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "93",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "94",
+  "ram": "0x02E1",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "95",
+  "ram": "0x02E2",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "96",
+  "ram": "0x0048",
+  "width": 1,
+  "name": "o2_rear_alt_V",
+  "decode": "A*5/255 V ($48)",
+  "confidence": "likely"
+ },
+ {
+  "id": "97",
+  "ram": "0x02A6",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "98",
+  "ram": "0x0364",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "99",
+  "ram": "0x0363",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "9a",
+  "ram": "0x049F",
+  "width": 1,
+  "name": "temp_model_49F",
+  "decode": "$49F coolant-derived temperature working copy (model, not sensor); A-64 degC",
+  "confidence": "likely"
+ },
+ {
+  "id": "9b",
+  "ram": "0x04A0",
+  "width": 1,
+  "name": "trans_temp_MODELED",
+  "decode": "$4A0 temperature ESTIMATED from coolant $A8 via table 0xA36A (A-64 degC). NO real TFT sensor on this PCM; governor-pressure loop uses coolant model for temp-comp. Dash label: Trans Temp (modeled).",
+  "confidence": "likely"
+ },
+ {
+  "id": "9c",
+  "ram": "0x080B",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "9d",
+  "ram": "0x091A",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "9e",
+  "ram": "0x0935",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "9f",
+  "ram": "0x090F",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "a0",
+  "ram": "0x0910",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "a1",
+  "ram": "0x092A",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "a2",
+  "ram": "0x092B",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "a3",
+  "ram": "0x0671",
+  "width": 1,
+  "name": "flag_671",
+  "decode": "$671 bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "a4",
+  "ram": "0x0672",
+  "width": 1,
+  "name": "flag_672",
+  "decode": "$672 bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "a5",
+  "ram": "0x066F",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "a6",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "a7",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "a8",
+  "ram": "0x0911",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "a9",
+  "ram": "0x0912",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "aa",
+  "ram": "0x0913",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ab",
+  "ram": "0x0914",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ac",
+  "ram": "0x0915",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ad",
+  "ram": "0x0916",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ae",
+  "ram": "0x092C",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "af",
+  "ram": "0x092D",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "b0",
+  "ram": "0x092E",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "b1",
+  "ram": "0x092F",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "b2",
+  "ram": "0x0930",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "b3",
+  "ram": "0x0931",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "b4",
+  "ram": "0x01BD",
+  "width": 1,
+  "name": "knock_counts_1BD",
+  "decode": "$1BD knock-system working byte",
+  "confidence": "likely"
+ },
+ {
+  "id": "b5",
+  "ram": "0x00B5",
+  "width": 1,
+  "name": "knock_flag_B5",
+  "decode": "$B5 bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "b6",
+  "ram": "0x01B3",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "b7",
+  "ram": "0x06AE",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "b8",
+  "ram": "0x01B4",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "b9",
+  "ram": "0x01B5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ba",
+  "ram": "0x01B6",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "bb",
+  "ram": "0x0822",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "bc",
+  "ram": "0x0823",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "bd",
+  "ram": "0x0826",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "be",
+  "ram": "0x0827",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "bf",
+  "ram": "0x082A",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "c0",
+  "ram": "0x082B",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "c1",
+  "ram": "0x082E",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "c2",
+  "ram": "0x082F",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "c3",
+  "ram": "0x0832",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "c4",
+  "ram": "0x0833",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "c5",
+  "ram": "0x0836",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "c6",
+  "ram": "0x0837",
+  "width": 1,
+  "name": "timer_capture_raw",
+  "decode": "raw 16-bit CTM/TPU timer capture from $7DAF/$7DB3 (crank/cam period or knock window), NOT sensor volts; gated by cyl-config cal $2707",
+  "confidence": "likely"
+ },
+ {
+  "id": "c7",
+  "ram": "0x01D4",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "c8",
+  "ram": "0x01D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "c9",
+  "ram": "0x01D6",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ca",
+  "ram": "0x01D7",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "cb",
+  "ram": "0x01D8",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "cc",
+  "ram": "0x01D9",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "cd",
+  "ram": "0x01DA",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ce",
+  "ram": "0x01DB",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "cf",
+  "ram": "0x01DC",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "d0",
+  "ram": "0x01DD",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "d1",
+  "ram": "0x0838",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "d2",
+  "ram": "0x01E9",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "d3",
+  "ram": "0x01EA",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "d4",
+  "ram": "0x0605",
+  "width": 1,
+  "name": "trans_flag_605",
+  "decode": "$605 shift/solenoid bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "d5",
+  "ram": "0x0A18",
+  "width": 1,
+  "name": "state_A18",
+  "decode": "$A18 run-state bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "d6",
+  "ram": "0x03D3",
+  "width": 1,
+  "name": "tcc/gear_flags",
+  "decode": "$3D3 bit field: bit6=engine-running flag, TCC/lockup & sync bits",
+  "confidence": "likely"
+ },
+ {
+  "id": "d7",
+  "ram": "0x08A0",
+  "width": 1,
+  "name": "flag_8A0",
+  "decode": "$8A0 bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "d8",
+  "ram": "0x08CE",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "d9",
+  "ram": "0x08CF",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "da",
+  "ram": "0x08D0",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "db",
+  "ram": "0x08D1",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "dc",
+  "ram": "0x08D2",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "dd",
+  "ram": "0x08D3",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "de",
+  "ram": "0x06CE",
+  "width": 1,
+  "name": "fuel_level_sender_V",
+  "decode": "A*5/255 V ($6CE)  (note: capture used 'de' for fuel sender)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "df",
+  "ram": "0x04CF",
+  "width": 1,
+  "name": "fuel_level_pct_or_count",
+  "decode": "$4CF fuel-level working byte",
+  "confidence": "likely"
+ },
+ {
+  "id": "e0",
+  "ram": "0x0513",
+  "width": 1,
+  "name": "fuel_used/level_513",
+  "decode": "$513 bit/working byte",
+  "confidence": "likely"
+ },
+ {
+  "id": "e1",
+  "ram": "0x0652",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "e2",
+  "ram": "0x0470",
+  "width": 2,
+  "name": "word_470",
+  "decode": "word $470 (A/D or IAC related)",
+  "confidence": "likely"
+ },
+ {
+  "id": "e3",
+  "ram": "0x08BA",
+  "width": 1,
+  "name": "engine_load",
+  "decode": "A*100/255 % ($8BA)",
+  "confidence": "confirmed"
+ },
+ {
+  "id": "e4",
+  "ram": "0x0839",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "e5",
+  "ram": "0x0A1B",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "e6",
+  "ram": "0x0040",
+  "width": 1,
+  "name": "switch_state_40",
+  "decode": "$40 input bit field",
+  "confidence": "likely"
+ },
+ {
+  "id": "e7",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "e8",
+  "ram": "0x0A1A",
+  "width": 1,
+  "name": "flag_A1A",
+  "decode": "$A1A bit field (cam/sync & misc)",
+  "confidence": "likely"
+ },
+ {
+  "id": "e9",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ea",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "eb",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ec",
+  "ram": "0x017C",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ed",
+  "ram": "0x0116",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ },
+ {
+  "id": "ee",
+  "ram": "0x0057",
+  "width": 1,
+  "name": "word_57",
+  "decode": "$57 (low byte of counter $56)",
+  "confidence": "likely"
+ },
+ {
+  "id": "ef",
+  "ram": "0x04D5",
+  "width": 1,
+  "name": "unknown",
+  "decode": "",
+  "confidence": "likely"
+ }
 ]
