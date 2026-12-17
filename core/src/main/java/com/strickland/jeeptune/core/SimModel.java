@@ -33,10 +33,10 @@ public final class SimModel {
     public static final double SHIFT_RPM = 4700, SHIFT_S = 0.35;
     /**
      * Engine rpm per mph in 1st, 2nd and 3rd. 4th with the converter locked measured 29.9 rpm per mph by GPS in the
-     * Dec 2026 drive logs; the lower gears are that times 2.45 / 1.45 / 1.00 over 0.69 (46RE-style ratios, which fit the
-     * logged 2nd-gear points better than the 44RE's 2.74 / 1.54).
+     * Dec 2026 drive logs; the lower gears are that times the factory 44RE ratios 2.74 / 1.54 / 1.00 over 0.69. With
+     * the Jeep's 3.73 axle the measured figure means the 31 inch tires roll at about 29 inches.
      */
-    public static final double[] RPM_PER_MPH = {106.2, 62.8, 43.3};
+    public static final double[] RPM_PER_MPH = {118.7, 66.7, 43.3};
 
     /** Estimated best-torque timing at wide throttle. */
     public static double mbt(double rpm) { return Math.max(26, Math.min(36, 22 + 3.2 * rpm / 1000)); }
@@ -69,7 +69,7 @@ public final class SimModel {
                 "Open loop is assumed at " + (int) OPEN_LOOP_KPA + " kPa and up, or " + (int) OPEN_LOOP_THROTTLE + " percent throttle above closed. Below that the oxygen sensor is assumed to trim the change away.",
                 "Fuel trim limit is assumed plus or minus " + (int) TRIM_LIMIT + " percent.",
                 "0-60: " + (int) MASS_LB + " lb with driver, " + (int) (100 - DRIVELINE_EFF * 100) + " percent driveline loss, converter stall " + (int) STALL_RPM
-                        + " rpm, shift at " + (int) SHIFT_RPM + ", full traction. Gearing: 4th measured from your logs by GPS (29.9 rpm per mph), lower gears worked out from it ("
+                        + " rpm, shift at " + (int) SHIFT_RPM + ", full traction. Gearing: 4th measured from your logs by GPS (29.9 rpm per mph), lower gears from it with the factory 2.74 / 1.54 ratios and your 3.73 axle ("
                         + RPM_PER_MPH[0] + " in 1st, " + RPM_PER_MPH[1] + " in 2nd)."
         };
     }
