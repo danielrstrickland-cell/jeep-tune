@@ -52,7 +52,7 @@ import java.util.Locale;
  * and a checksum fix on export. It only ever saves a file. It never talks to the dongle or the engine computer and
  * sends no frames (the Frames.java allow-list is untouched).
  */
-public final class EditActivity extends Activity implements EditGridView.Listener {
+public final class EditActivity extends Activity implements EditGridView.Listener, TableRenderer.Listener {
     private static final int REQ_OPEN = 1;
     private static final int BG = MainActivity.BG, PANEL = MainActivity.PANEL, BORDER = MainActivity.BORDER, TEXT = MainActivity.TEXT,
             DIM = MainActivity.DIM, AMBER = MainActivity.AMBER, AMBER_BG = MainActivity.AMBER_BG, AMBER_TX = MainActivity.AMBER_TX,
@@ -69,13 +69,14 @@ public final class EditActivity extends Activity implements EditGridView.Listene
     private CalEdit edit;
     private String baseName = "";
     private CalTable curT, baseT;
-    private boolean showStock;
+    private boolean showStock, view3d;
+    private GlRenderer gl;
 
     private EditGridView grid;
     private ScrollView scalarScroll;
     private LinearLayout chipRow, subRow, scalarBox, flagBox, changeBox, selCard;
     private TextView tvFile, pillChanged, pillSum, tvSel, tvBig, tvEmpty;
-    private Button bUndo, bRedo, bStock, bExport;
+    private Button bUndo, bRedo, bStock, b3d, bExport;
     private final Button[] bStep = new Button[4];
     private Button bSet, bPct, bSmooth, bBack;
     private final double[] stepAmt = new double[4];
@@ -266,6 +267,8 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         bUndo = button("Undo");
         bRedo = button("Redo");
         bStock = button("Show stock");
+        b3d = button("3D");
+        b3d.setOnClickListener(v -> { view3d = !view3d; refresh(); });
         Button open = button("Open…");
         bExport = button("Export .bin");
         bUndo.setOnClickListener(v -> { if (edit != null) { String l = edit.undo(); if (l != null) toast("Undid: " + l); changed(); } });
@@ -276,6 +279,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         head.addView(bUndo, lp(-2, -2, 8, 0));
         head.addView(bRedo, lp(-2, -2, 6, 0));
         head.addView(bStock, lp(-2, -2, 6, 0));
+        head.addView(b3d, lp(-2, -2, 6, 0));
         head.addView(open, lp(-2, -2, 6, 0));
         head.addView(bExport, lp(-2, -2, 6, 0));
         bExport.setBackground(shape(AMBER, AMBER, 8));
@@ -299,6 +303,12 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         grid = new EditGridView(this);
         grid.setListener(this);
         stage.addView(grid, new FrameLayout.LayoutParams(-1, -1));
+        gl = new GlRenderer(this);
+        gl.setListener(this);
+        gl.setMode(TableRenderer.SURFACE);
+        gl.setShowGhost(true);
+        gl.view().setVisibility(View.GONE);
+        stage.addView(gl.view(), new FrameLayout.LayoutParams(-1, -1));
         scalarScroll = new ScrollView(this);
         scalarBox = new LinearLayout(this);
         scalarBox.setOrientation(LinearLayout.VERTICAL);
@@ -419,7 +429,11 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         renderChips();
         boolean has = edit != null;
         tvEmpty.setVisibility(has ? View.GONE : View.VISIBLE);
-        grid.setVisibility(has && !onScalars() ? View.VISIBLE : View.GONE);
+        boolean table = has && !onScalars();
+        grid.setVisibility(table && !view3d ? View.VISIBLE : View.GONE);
+        gl.view().setVisibility(table && view3d ? View.VISIBLE : View.GONE);
+        style(b3d, view3d);
+        enable(b3d, table);
         scalarScroll.setVisibility(has && onScalars() ? View.VISIBLE : View.GONE);
         selCard.setVisibility(onScalars() ? View.GONE : View.VISIBLE);
         if (has && !onScalars()) {
@@ -427,6 +441,8 @@ public final class EditActivity extends Activity implements EditGridView.Listene
             curT = edit.image().table(t);
             baseT = edit.baseImage().table(t);
             grid.setTable(curT, baseT);
+            // the 3D view is only fed while it shows; stock is the translucent ghost under the edited surface
+            if (view3d) gl.setTable(curT, baseT, null);
         } else {
             curT = null;
             baseT = null;
@@ -435,7 +451,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         tvFile.setText(has ? "working copy of " + baseName : "no file open");
         enable(bUndo, has && edit.canUndo());
         enable(bRedo, has && edit.canRedo());
-        enable(bStock, has && !onScalars());
+        enable(bStock, has && !onScalars() && !view3d);
         enable(bExport, has && edit.dirty());
         List<CalEdit.Change> changes = has ? edit.changes() : new ArrayList<>();
         int n = 0;
@@ -451,6 +467,34 @@ public final class EditActivity extends Activity implements EditGridView.Listene
 
     @Override
     public void onSelection() { renderSelection(); }
+
+    /** A tap on the 3D surface selects that cell, so the side panel edits it. */
+    @Override
+    public void onCell(int r, int c) {
+        grid.select(r, c);
+        renderSelection();
+    }
+
+    @Override
+    public void onSwipe(int dir) { }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (gl != null) gl.onResume();
+    }
+
+    @Override
+    protected void onStop() {
+        if (gl != null) gl.onPause();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (gl != null) gl.destroy();
+        super.onDestroy();
+    }
 
     private static String range(double a, double b, int dec) {
         String x = CellInfo.num(a, dec), y = CellInfo.num(b, dec);

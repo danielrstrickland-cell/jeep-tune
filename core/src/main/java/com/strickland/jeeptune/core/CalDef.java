@@ -185,6 +185,11 @@ public final class CalDef {
         return null;
     }
 
+    public ScalarDef scalar(String id) {
+        for (ScalarDef s : scalars) if (s.id.equals(id)) return s;
+        return null;
+    }
+
     static int parseAddr(String a) {
         if (a == null) throw new IllegalArgumentException("address missing");
         String t = a.trim();

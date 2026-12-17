@@ -6,7 +6,8 @@ import java.util.Locale;
 
 /**
  * Flags edits that can hurt the engine: more spark (knock), less fuel (lean), a higher rev limit, a lower idle
- * target, and edits to tables the def has not confirmed. The 5.9 has no knock sensor, so the computer cannot pull
+ * target, edits that put fire in the exhaust (decel fuel cut pushed out, spark pulled on closed-throttle coast),
+ * and edits to tables the def has not confirmed. The 5.9 has no knock sensor, so the computer cannot pull
  * timing back by itself. It is naturally aspirated, so there is no boost to raise. The load line between
  * "caution" and "danger" (HIGH_LOAD_KPA) is a judgement call, not a factory number.
  */
@@ -16,9 +17,15 @@ public final class Risk {
     /** At and above this manifold pressure the engine is under real load and runs open loop at wide throttle. */
     public static final double HIGH_LOAD_KPA = 60;
 
+    /** A closed-throttle coast sits in the lowest manifold pressure columns, at and under this, above OVERRUN_RPM. */
+    public static final double OVERRUN_KPA = 25;
+    public static final double OVERRUN_RPM = 1400;
+    /** Spark left in an overrun cell under this is a danger flag. A judgement call, not a factory number. */
+    public static final double OVERRUN_MIN_DEG = 10;
+
     public static final class Flag {
         public final Level level;
-        public final String kind, tableId, text;     // kind: knock, lean, rich, rev, idle, unconfirmed, speed
+        public final String kind, tableId, text;     // kind: knock, lean, rich, rev, idle, heat, unconfirmed, speed
         Flag(Level level, String kind, String tableId, String text) {
             this.level = level;
             this.kind = kind;
@@ -65,11 +72,19 @@ public final class Risk {
         for (CalDef.TableDef td : cur.def.tables) {
             CalTable t = cur.table(td), b = base.table(td);
             if (!t.ok() || !b.ok() || t.rows != b.rows || t.cols != b.cols) continue;
-            Span up = new Span(), down = new Span();
+            Span up = new Span(), down = new Span(), overrun = new Span();
+            double overrunMin = Double.MAX_VALUE;
+            boolean mainSpark = td.id.equals("sparkA") || td.id.equals("sparkB");
             for (int r = 0; r < t.rows; r++) for (int c = 0; c < t.cols; c++) {
                 double d = t.val[r][c] - b.val[r][c];
                 if (t.raw[r][c] > b.raw[r][c]) up.add(t, r, c, d, b.val[r][c]);
-                else if (t.raw[r][c] < b.raw[r][c]) down.add(t, r, c, d, b.val[r][c]);
+                else if (t.raw[r][c] < b.raw[r][c]) {
+                    down.add(t, r, c, d, b.val[r][c]);
+                    if (mainSpark && mapCols(t) && t.rowKnown && t.colAxis[c] <= OVERRUN_KPA && t.rowAxis[r] >= OVERRUN_RPM) {
+                        overrun.add(t, r, c, d, b.val[r][c]);
+                        overrunMin = Math.min(overrunMin, t.val[r][c]);
+                    }
+                }
             }
             if (up.n == 0 && down.n == 0) continue;
             String id = td.id, name = td.cleanName();
@@ -79,6 +94,18 @@ public final class Risk {
                 out.add(new Flag(hard ? Level.DANGER : Level.CAUTION, "knock", id, String.format(Locale.US,
                         "Knock-prone: %s raised up to %." + dec + "f %s in %s%s. %sNo knock sensor on this engine, so nothing pulls timing back. Listen for ping, 93 octane only.",
                         name, up.maxAbs, t.unit, cells(up.n), up.where(t), hard ? "" : "Light load only, lower risk. ")));
+            }
+            if (overrun.n > 0) {
+                boolean hard = overrunMin < OVERRUN_MIN_DEG;
+                out.add(new Flag(hard ? Level.DANGER : Level.CAUTION, "heat", id, String.format(Locale.US,
+                        "Exhaust heat: %s pulled up to %." + dec + "f %s in %s%s, lowest now %." + dec + "f %s. On a closed-throttle coast "
+                                + "late spark burns in the exhaust: hotter valves and manifolds, pops, and flame at any exhaust leak. %s",
+                        name, overrun.maxAbs, t.unit, cells(overrun.n), overrun.where(t), overrunMin, t.unit,
+                        hard ? "Under " + CellInfo.num(OVERRUN_MIN_DEG, 0) + " " + t.unit + " is past the mild range. Fix exhaust leaks first."
+                                : "Fix exhaust leaks first and keep coasts short.")));
+            }
+            if (id.startsWith("spark")) {
+                // knock handled above
             } else if ((id.equals("iatRetard") || id.equals("ectRetard")) && up.n > 0) {
                 out.add(new Flag(Level.DANGER, "knock", id, String.format(Locale.US,
                         "Knock-prone: %s pulls up to %." + dec + "f %s less timing in %s. That removes hot-engine protection; no knock sensor on this engine.",
@@ -116,6 +143,13 @@ public final class Risk {
                 out.add(new Flag(Level.NOTE, "speed", s.id, String.format(Locale.US,
                         "Speed constant changed %+.1f%%. Indicated speed and odometer change by the same amount, and so does anything in the computer that uses vehicle speed.",
                         (now.raw - was.raw) * 100.0 / Math.max(1, was.raw))));
+            } else if (s.id.startsWith("dfcoEnter") && now.raw > was.raw) {
+                out.add(new Flag(Level.CAUTION, "heat", s.id, name + " raised from " + was.valueText() + " to " + now.valueText()
+                        + ". Fuel keeps flowing on a closed-throttle coast up to that rpm: pops, more exhaust heat, less engine braking, "
+                        + "and flame at any exhaust leak. Fix exhaust leaks first. Set both ends the same."));
+            } else if (s.id.startsWith("dfcoExit") && now.raw < was.raw) {
+                out.add(new Flag(Level.CAUTION, "idle", s.id, "Stall risk: " + name + " lowered from " + was.valueText() + " to "
+                        + now.valueText() + ". Fuel comes back later as the revs fall toward idle."));
             }
             if (s.uncertain()) out.add(new Flag(Level.CAUTION, "unconfirmed", s.id,
                     name + " is not confirmed in the definition yet. Treat this edit as a guess until it is checked."));
