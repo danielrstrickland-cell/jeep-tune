@@ -148,6 +148,37 @@ public class EditTest {
         T.eq(Risk.Level.DANGER, Risk.worst(f), "worst");
     }
 
+    public static void flagsOverrunHeat() {
+        CalDef d = CalTest.realDef();
+        byte[] img = image(d);
+        for (int a : new int[]{0x3A33, 0x3A36}) { img[a] = 0x35; img[a + 1] = 0x00; }          // stock: 1696 rpm
+        for (int a : new int[]{0x3A4F, 0x3A52}) { img[a] = 0x0F; img[a + 1] = (byte) 0xB0; }   // stock: 502 rpm
+        Checksum.fix(img);
+        CalEdit e = new CalEdit(img, d);
+        CalDef.TableDef sa = d.table("sparkA");
+        e.edit(sa, cells(1, 0), CalEdit.Op.ADD, -2.0);                // 800 rpm: idle range, not overrun
+        e.edit(sa, cells(6, 4), CalEdit.Op.ADD, -2.0);                // 53 kPa: not a coast cell
+        T.eq(0, Risk.analyze(e.image(), e.baseImage()).size(), "less spark away from the coast cells is not flagged");
+        e.edit(sa, cells(6, 0, 6, 1), CalEdit.Op.SET, 20.0);          // 2300 rpm x 14.8 and 23.9 kPa
+        List<Risk.Flag> f = Risk.analyze(e.image(), e.baseImage());
+        T.ok(f.size() == 1 && f.get(0).kind.equals("heat") && f.get(0).level == Risk.Level.CAUTION, "coast retard is a heat caution");
+        T.ok(f.get(0).text.contains("2 cells") && f.get(0).text.contains("lowest now 20.0 deg"), f.get(0).text);
+        e.edit(sa, cells(6, 0), CalEdit.Op.SET, 6.0);
+        f = Risk.analyze(e.image(), e.baseImage());
+        T.eq(Risk.Level.DANGER, f.get(0).level, "under 10 deg is danger");
+        e.revertAll();
+        CalDef.ScalarDef in = d.scalar("dfcoEnterHot"), out = d.scalar("dfcoExitHot");
+        long was = e.image().scalar(in).raw;
+        T.ok(e.setScalar(in, 0xFFFF), "fuel cut off");
+        T.ok(e.setScalar(out, 0), "exit lowered");
+        String kinds = "";
+        for (Risk.Flag x : Risk.analyze(e.image(), e.baseImage())) kinds += x.kind + " ";
+        T.eq("heat unconfirmed idle unconfirmed ", kinds, "kinds");
+        e.revertAll();
+        e.setScalar(in, was - 800);
+        for (Risk.Flag x : Risk.analyze(e.image(), e.baseImage())) T.ok(!x.kind.equals("heat"), "earlier fuel cut is not a heat flag");
+    }
+
     public static void exportFixesChecksumAndRefusesStrays() {
         CalDef d = CalTest.realDef();
         byte[] b = image(d);
@@ -196,6 +227,27 @@ public class EditTest {
         List<Risk.Flag> f = Risk.analyze(e.image(), e.baseImage());
         T.eq(Risk.Level.DANGER, Risk.worst(f), "flags");
         System.out.println(x.report);
+        e.revertAll();
+        // decel fuel cut values and the coast cells, as the stock read has them
+        for (String id : new String[]{"dfcoEnterCold", "dfcoEnterHot"}) T.eq(1696L, Math.round(e.image().scalar(d.scalar(id)).value), id);
+        for (String id : new String[]{"dfcoExitCold", "dfcoExitHot"}) T.eq(502L, Math.round(e.image().scalar(d.scalar(id)).value), id);
+        T.eq(255L, e.image().scalar(d.scalar("dfcoDelay")).raw, "delay");
+        T.eq(1024L, e.image().scalar(d.scalar("dfcoExitPw")).raw, "exit pulse width");
+        T.eq(0x02, b[0x3A31] & 0xFF, "entry curve has two points");
+        T.eq(0x02, b[0x3A4D] & 0xFF, "exit curve has two points");
+        CalTable coast = e.image().table(sa);
+        for (int r = 9; r <= 12; r++) for (int c = 0; c <= 1; c++) T.near(40.0, coast.val[r][c], 1e-9, "stock coast spark");
+        e.setScalar(d.scalar("dfcoEnterCold"), 0xFFFF);
+        e.setScalar(d.scalar("dfcoEnterHot"), 0xFFFF);
+        e.edit(sa, cells(9, 0, 9, 1, 10, 0, 10, 1, 11, 0, 11, 1, 12, 0, 12, 1), CalEdit.Op.SET, 20.0);
+        CalEdit.Export pops = e.export("stock.bin");
+        T.ok(Checksum.check(pops.bytes).ok, "pops edit passes the self-test");
+        int diff = 0;
+        for (int i = 0; i < b.length; i++) if (b[i] != pops.bytes[i]) diff++;
+        T.eq(4 + 8 + 1, diff, "4 fuel cut bytes, 8 spark cells, spare");
+        f = Risk.analyze(e.image(), e.baseImage());
+        T.eq(Risk.Level.CAUTION, Risk.worst(f), "mild pops edit is a caution");
+        System.out.println(pops.report);
         e.revertAll();
         T.eq(b, e.export("stock.bin").bytes, "back to stock is byte-identical to the stock read");
     }
