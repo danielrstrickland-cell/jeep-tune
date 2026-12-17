@@ -198,6 +198,9 @@ public final class SimActivity extends Activity {
         Button log = button("Drive log");
         log.setOnClickListener(v -> pickLog());
         head.addView(log, lp(-2, -2, 8, 0));
+        Button fromDash = button("From Jeep Dash");
+        fromDash.setOnClickListener(v -> pickFromDash());
+        head.addView(fromDash, lp(-2, -2, 8, 0));
         root.addView(head, lp(-1, -2, 0, 12));
 
         LinearLayout body = new LinearLayout(this);
@@ -362,6 +365,46 @@ public final class SimActivity extends Activity {
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         startActivityForResult(i, REQ_LOG);
+    }
+
+    private static final Uri DASH_LOGS = Uri.parse("content://com.strickland.jeepdash.logs/logs");
+
+    /** Lists the drive and tune logs Jeep Dash shares (read only, newest first) and replays the one picked. */
+    private void pickFromDash() {
+        if (base == null) {
+            new AlertDialog.Builder(this).setTitle("No edit in progress").setMessage("Open a .bin in the table editor first.").setPositiveButton("OK", null).show();
+            return;
+        }
+        final List<String> ids = new ArrayList<>(), names = new ArrayList<>();
+        String err = null;
+        try (Cursor c = getContentResolver().query(DASH_LOGS, null, null, null, null)) {
+            if (c == null) err = "Jeep Dash is not installed on this tablet.";
+            else while (c.moveToNext() && ids.size() < 60) {
+                ids.add(c.getString(0));
+                String when = new java.text.SimpleDateFormat("MMM d, h:mm a", Locale.US).format(new java.util.Date(c.getLong(3)));
+                names.add(c.getString(1) + "\n" + when + " \u00b7 " + Math.max(1, c.getLong(2) / 1024) + " KB");
+            }
+        } catch (RuntimeException e) {
+            err = "Could not reach Jeep Dash (" + e.getClass().getSimpleName() + "). Install or update it and try again.";
+        }
+        if (err != null || ids.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("Jeep Dash logs").setMessage(err != null ? err : "Jeep Dash has no drive or tune logs yet. Record one there first.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Pick a Jeep Dash log")
+                .setItems(names.toArray(new String[0]), (d, which) -> {
+                    String name = names.get(which);
+                    name = name.substring(0, name.indexOf('\n'));
+                    final String fname = name;
+                    try (InputStream in = getContentResolver().openInputStream(Uri.parse("content://com.strickland.jeepdash.logs/log/" + ids.get(which)))) {
+                        if (in == null) throw new IOException("cannot open the file");
+                        runLog(readAll(in, 64 << 20), fname, true);
+                    } catch (IOException | RuntimeException e) {
+                        Toast.makeText(this, "Cannot read it: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null).show();
     }
 
     @Override

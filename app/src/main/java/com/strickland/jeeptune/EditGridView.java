@@ -8,6 +8,7 @@ import android.view.View;
 
 import com.strickland.jeeptune.core.CalTable;
 import com.strickland.jeeptune.core.CellInfo;
+import com.strickland.jeeptune.core.LiveCells;
 import com.strickland.jeeptune.core.Ramp;
 import com.strickland.jeeptune.core.Units;
 
@@ -31,6 +32,10 @@ final class EditGridView extends View {
     private double lo, hi;
     private int aR = -1, aC = -1;
     private boolean dragging;
+    static final int LIVE_TRIM = 0, LIVE_TIMING = 1, LIVE_KNOCK = 2;
+    private static final int LIVE_TEAL = 0xFF35D0BA;
+    private LiveCells live;
+    private int liveMode;
 
     EditGridView(Context ctx) {
         super(ctx);
@@ -52,6 +57,13 @@ final class EditGridView extends View {
             aC = -1;
         }
         range();
+        invalidate();
+    }
+
+    /** What the engine did in each cell while Jeep Dash fed live values (null: nothing to show); redraws. */
+    void setLive(LiveCells cells, int mode) {
+        live = cells;
+        liveMode = mode;
         invalidate();
     }
 
@@ -120,12 +132,19 @@ final class EditGridView extends View {
                 cv.drawRoundRect(x + gap, y + gap, x + cw - gap, y + ch - gap, 5 * dp, 5 * dp, fill);
                 txt.setColor(Ui.on(col));
                 cv.drawText(Units.format(s.val[r][c], s.unit, s.dec), x + cw / 2, y + ch / 2 + txt.getTextSize() * 0.35f, txt);
+                if (live != null && r < live.rows && c < live.cols && live.hits(r, c) > 0) liveCell(cv, r, c, x, y, cw, ch, gap);
                 if (base != null && base.raw[r][c] != t.raw[r][c]) {
                     line.setStrokeWidth(3 * dp);
                     line.setColor(t.raw[r][c] > base.raw[r][c] ? Ui.RAISED : Ui.LOWERED);
                     cv.drawRoundRect(x + 2.5f * dp, y + 2.5f * dp, x + cw - 2.5f * dp, y + ch - 2.5f * dp, 4 * dp, 4 * dp, line);
                 }
             }
+        }
+        if (live != null && live.curRow >= 0 && live.curRow < t.rows && live.curCol >= 0 && live.curCol < t.cols) {
+            float x = left + live.curCol * cw, y = top + live.curRow * ch;
+            line.setStrokeWidth(3.5f * dp);
+            line.setColor(LIVE_TEAL);
+            cv.drawRoundRect(x + 1.5f * dp, y + 1.5f * dp, x + cw - 1.5f * dp, y + ch - 1.5f * dp, 6 * dp, 6 * dp, line);
         }
         line.setStrokeWidth(2 * dp);
         line.setColor(Ui.TEXT);
@@ -151,6 +170,41 @@ final class EditGridView extends View {
             txt.setColor(Ui.WARN_TX);
             cv.drawText("Showing stock values", left + 4 * dp, top + t.rows * ch + 16 * dp, txt);
         }
+    }
+
+    /** The live figure for a cell (trim, timing or knock volts) in its bottom strip, with a colour bar for trim. */
+    private void liveCell(Canvas cv, int r, int c, float x, float y, float cw, float ch, float gap) {
+        double v;
+        String text;
+        int bar = 0;
+        if (liveMode == LIVE_TRIM) {
+            v = live.trim(r, c);
+            if (Double.isNaN(v)) return;
+            text = String.format(java.util.Locale.US, "%+.1f%%", v);
+            double a = Math.abs(v);
+            bar = a <= 5 ? Ui.GREEN : a <= 10 ? Ui.WARN : Ui.RED;
+        } else if (liveMode == LIVE_TIMING) {
+            v = live.spark(r, c);
+            if (Double.isNaN(v)) return;
+            text = String.format(java.util.Locale.US, "%.1f\u00b0", v);
+        } else {
+            v = live.knockMax(r, c);
+            if (Double.isNaN(v)) return;
+            text = String.format(java.util.Locale.US, "%.2f V", v);
+        }
+        float h = Math.min(ch * 0.34f, 18 * dp);
+        float x0 = x + gap + 2 * dp, x1 = x + cw - gap - 2 * dp, y1 = y + ch - gap - 2 * dp;
+        fill.setColor(0xCC10131A);
+        cv.drawRoundRect(x0, y1 - h, x1, y1, 4 * dp, 4 * dp, fill);
+        if (bar != 0) {
+            fill.setColor(bar);
+            cv.drawRoundRect(x0, y1 - h, x0 + 4 * dp, y1, 2 * dp, 2 * dp, fill);
+        }
+        float old = txt.getTextSize();
+        txt.setTextSize(Math.min(h * 0.72f, cw * 0.2f));
+        txt.setColor(0xFFFFFFFF);
+        cv.drawText(text, (x0 + x1) / 2, y1 - h / 2 + txt.getTextSize() * 0.35f, txt);
+        txt.setTextSize(old);
     }
 
     // ---------- touch ----------
