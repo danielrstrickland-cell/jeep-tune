@@ -62,7 +62,7 @@
   },
   {
    "id": "fuelA",
-   "name": "Base fuel A",
+   "name": "Base fuel A (EGR off)",
    "addr": "0x2B8E",
    "kind": "table3d_word",
    "rows": "rpm17",
@@ -72,14 +72,15 @@
   },
   {
    "id": "fuelB",
-   "name": "Base fuel B",
+   "name": "Base fuel B (EGR on)",
+   "unused": "egrOff",
    "addr": "0x2CC4",
    "kind": "table3d_word",
    "rows": "rpm17",
    "cols": "map9",
    "scale": "ms = raw*0.0044 (log fit)",
    "confidence": "high",
-   "note": "differs from A in 29 cells, mostly 14.8 kPa column"
+   "note": "read only while the EGR solenoid is on or the EGR monitor is in its second phase (RAM $D0 bits 4 and 2, code 0x11250-0x11266); neither happens with EGR switched off in the calibration, so fuel A is the only one used. Differs from A in 29 cells, mostly 14.8 kPa column"
   },
   {
    "id": "iatRetard",

@@ -90,7 +90,7 @@ public final class Risk {
             String id = td.id, name = td.cleanName();
             if (unused(cur, td)) {
                 out.add(new Flag(Level.CAUTION, "unused", id, "No effect: " + name + " is only read while EGR is commanded on, and EGR is "
-                        + "switched off in this calibration. The engine runs on Main spark A (EGR off); make the change there."));
+                        + "switched off in this calibration. The engine runs on " + inUse(cur.def, td) + "; make the change there."));
                 continue;
             }
             int dec = Math.max(t.dec, 1);
@@ -167,11 +167,17 @@ public final class Risk {
 
     /**
      * True when the def marks a table as possibly unused and this image shows the computer never reads it. "egrOff":
-     * the EGR enable thresholds are at their maximum, so the EGR-on spark table is never selected.
+     * the EGR enable thresholds are at their maximum, so the EGR-on spark and fuel tables are never selected.
      */
     public static boolean unused(CalImage img, CalDef.TableDef td) {
         if (!"egrOff".equals(td.unused) || img.data.length <= EGR_MIN_COOLANT) return false;
         return (img.data[EGR_MIN_COOLANT] & 0xFF) == 0xFF && (img.data[EGR_MIN_THROTTLE] & 0xFF) == 0xFF;
+    }
+
+    /** Name of the table that runs instead of an unused "B" table (sparkB -> sparkA, fuelB -> fuelA). */
+    private static String inUse(CalDef def, CalDef.TableDef td) {
+        CalDef.TableDef a = td.id.endsWith("B") ? def.table(td.id.substring(0, td.id.length() - 1) + "A") : null;
+        return a == null ? "the A table" : a.cleanName();
     }
 
     public static Level worst(List<Flag> flags) {

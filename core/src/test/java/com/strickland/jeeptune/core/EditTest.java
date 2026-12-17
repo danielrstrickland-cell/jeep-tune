@@ -221,6 +221,10 @@ public class EditTest {
         off.edit(sb, cells(3, 8), CalEdit.Op.ADD, 1.0);
         List<Risk.Flag> f = Risk.analyze(off.image(), off.baseImage());
         T.ok(f.size() == 1 && f.get(0).kind.equals("unused") && f.get(0).level == Risk.Level.CAUTION, "one no-effect flag");
+        T.ok(f.get(0).text.contains("runs on Main spark A (EGR off)"), f.get(0).text);
+        off.edit(d.table("fuelB"), cells(10, 8), CalEdit.Op.PERCENT, -6);
+        f = Risk.analyze(off.image(), off.baseImage());
+        T.ok(f.size() == 2 && f.get(1).kind.equals("unused") && f.get(1).text.contains("runs on Base fuel A (EGR off)"), "fuel B lean edit is no-effect, not lean");
     }
 
     /** Runs only when JEEP_STOCK_BIN names the real stock read. */
@@ -235,7 +239,7 @@ public class EditTest {
         CalEdit e = new CalEdit(b, d);
         CalDef.TableDef sa = d.table("sparkA");
         T.near(30.0, e.image().table(sa).val[12][6], 1e-9, "3209 rpm x 79 kPa stock spark");
-        T.ok(Risk.unused(e.image(), d.table("sparkB")), "stock calibration has EGR off, so spark B is unused");
+        T.ok(Risk.unused(e.image(), d.table("sparkB")) && Risk.unused(e.image(), d.table("fuelB")), "stock calibration has EGR off, so spark B and fuel B are unused");
         e.edit(sa, cells(11, 6, 11, 7, 12, 6, 12, 7, 13, 6, 13, 7), CalEdit.Op.ADD, 2.0);
         e.setScalarValue(d.scalars.get(1), 5500);
         e.edit(d.table("fuelA"), cells(14, 8), CalEdit.Op.PERCENT, -3);

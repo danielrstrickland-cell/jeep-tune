@@ -56,7 +56,7 @@ The **Tables** step, with the switch on **View**, is a **read-only** viewer for 
 allow-list is untouched), and never writes or edits a `.bin` (editing is the **Edit** side of the switch, below).
 
 - Shows the file name, a part-number check against the definition (the part number is stored as BCD digits at flash 0x273F, also 0x2746; the viewer shows "Part 56041519 ✓" or what the file holds instead), and the SHA-256 (tap to copy).
-- Table list: Spark A (EGR off), Spark B (EGR on, not used), After-start spark, Fuel A, Fuel B, Charge temp retard, Coolant retard, Idle spark curves, Idle rpm, 3-4 shift.
+- Table list: Spark A (EGR off), Spark B (EGR on, not used), After-start spark, Fuel A (EGR off), Fuel B (EGR on, not used), Charge temp retard, Coolant retard, Idle spark curves, Idle rpm, 3-4 shift.
   **Scalars** on the right lists rev limit, speed constant and others with units; **Changes** appears next to it when a compare file is open. **Open**, **Compare** and **Tune log** are in the file card above them. A `?` means the definition is not confirmed yet.
 - Views: **Grid** heat map (rpm rows, MAP columns, tap a cell for address, raw and scaled value; pinch to zoom, swipe to change table),
   **3D** surface and **Slice** (slider picks an rpm row, value vs MAP). Curves show as a line chart.
@@ -95,8 +95,9 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the **E
 - **Flags** (red = danger, amber = caution):
   - *Knock-prone:* any spark raised (danger at 60 kPa MAP and above, caution below), or a retard table pulling less timing.
     The 5.9 has no knock sensor, so nothing pulls timing back by itself.
-  - *No effect:* Spark B is the EGR-on table. The stock calibration has EGR switched off (enable thresholds at 0x39B8-0x39BF), so the
-    computer always runs Spark A. Edits to Spark B get a "no effect" caution instead of knock flags.
+  - *No effect:* Spark B and Fuel B are the EGR-on tables. The stock calibration has EGR switched off (enable thresholds at
+    0x39B8-0x39BF), so the computer always runs Spark A and Fuel A. Edits to the B tables get a "no effect" caution instead of
+    knock or lean flags.
   - *Lean:* fuel lowered (danger at 60 kPa and above, where wide throttle runs open loop; caution below). Fuel raised is a note.
   - *Exhaust heat:* Spark A/B pulled in the closed-throttle coast cells (25 kPa and under, 1400 rpm and up; danger when a cell
     is left under 10 deg), or the decel fuel cut start raised. Both put fire in the exhaust: pops, hotter valves and manifolds,
