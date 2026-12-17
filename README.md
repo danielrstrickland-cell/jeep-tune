@@ -66,6 +66,9 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the sep
 - **Side panel:** shows the selection and how far it is from stock, four step buttons (degrees in 0.5 / 1.0, fuel in 1% / 5%, other
   tables in stored steps), **Set value**, **± %**, **Smooth** (averages each selected cell with its neighbours) and **Stock**
   (puts the selection back). Changed cells are outlined warm (raised) or cool (lowered); a dot marks chips with changes.
+- **3D** switches the grid to the same 3D surface as the Tables viewer (drag to orbit, pinch to zoom, double-tap to reset), showing your
+  edited table with stock as a translucent ghost and changed cells tinted. Tap a cell on the surface to select it; the side panel then
+  edits it and the surface updates. Block selection is done in the grid. Curves show as a line chart.
 - **Undo / Redo** step through edits (up to 200). **Show stock** flips the grid to the stock values and back.
 - **Changes** lists what differs from the opened file per table; tap to jump there, **Revert** to put that table or scalar back.
 - **Flags** (red = danger, amber = caution):
