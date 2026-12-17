@@ -32,6 +32,12 @@ Jeep Tune owns the dongle while reading. It tells Jeep Dash (`com.strickland.jee
 - Receiver side: register for the action (manifest receiver, exported) and treat the dongle as busy until `busy=false`
   or until about 90 s pass with no heartbeat (covers a killed Jeep Tune process).
 
+## Links to Jeep Dash
+
+- **Live in the editor.** When Jeep Dash is linked and reading, the table editor (Edit, Grid, tables with rpm and MAP axes) outlines the cell the engine is in (teal) and fills each cell you have driven through with a figure: fuel trim (short plus long, with a green, amber or red bar), timing, or the highest knock sensor volts, switched with Trim, Timing and Knock above the grid. Only values the dash actually read and sent are counted; a cell with no reading for a value shows nothing. The readings are kept (about an hour) and fill any table you open; Clear live empties them. The dash sends what it already reads, so open its Jeep Center Live tab or a Tune log with trims, timing and knock to feed them. Nothing is sent to the Jeep.
+- **Drive logs.** Simulate has From Jeep Dash: it lists the drive and tune logs in Jeep Dash (newest first) and replays the one you pick, no file hunting. Only this app can read them from Jeep Dash.
+- **Open from the dash.** Jeep Dash's Home has a Jeep Tune tile.
+
 ## Help: getting around (one workspace)
 
 Every screen has the same bar across the top with the four steps of the job. Tap a step to go there; each screen keeps its place.
@@ -56,7 +62,7 @@ The **Tables** step, with the switch on **View**, is a **read-only** viewer for 
 allow-list is untouched), and never writes or edits a `.bin` (editing is the **Edit** side of the switch, below).
 
 - Shows the file name, a part-number check against the definition (the part number is stored as BCD digits at flash 0x273F, also 0x2746; the viewer shows "Part 56041519 ✓" or what the file holds instead), and the SHA-256 (tap to copy).
-- Table list: Spark A, Spark B, After-start spark, Fuel A, Fuel B, Charge temp retard, Coolant retard, Idle spark curves, Idle rpm, 3-4 shift.
+- Table list: Spark A (EGR off), Spark B (EGR on, not used), After-start spark, Fuel A (EGR off), Fuel B (EGR on, not used), Charge temp retard, Coolant retard, Idle spark curves, Idle rpm, 3-4 shift.
   **Scalars** on the right lists rev limit, speed constant and others with units; **Changes** appears next to it when a compare file is open. **Open**, **Compare** and **Tune log** are in the file card above them. A `?` means the definition is not confirmed yet.
 - Views: **Grid** heat map (rpm rows, MAP columns, tap a cell for address, raw and scaled value; pinch to zoom, swipe to change table),
   **3D** surface and **Slice** (slider picks an rpm row, value vs MAP). Curves show as a line chart.
@@ -95,6 +101,9 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the **E
 - **Flags** (red = danger, amber = caution):
   - *Knock-prone:* any spark raised (danger at 60 kPa MAP and above, caution below), or a retard table pulling less timing.
     The 5.9 has no knock sensor, so nothing pulls timing back by itself.
+  - *No effect:* Spark B and Fuel B are the EGR-on tables. The stock calibration has EGR switched off (enable thresholds at
+    0x39B8-0x39BF), so the computer always runs Spark A and Fuel A. Edits to the B tables get a "no effect" caution instead of
+    knock or lean flags.
   - *Lean:* fuel lowered (danger at 60 kPa and above, where wide throttle runs open loop; caution below). Fuel raised is a note.
   - *Exhaust heat:* Spark A/B pulled in the closed-throttle coast cells (25 kPa and under, 1400 rpm and up; danger when a cell
     is left under 10 deg), or the decel fuel cut start raised. Both put fire in the exhaust: pops, hotter valves and manifolds,
@@ -133,6 +142,27 @@ Use the dyno to compare two files, not as a horsepower figure.
 
 Code: `SimLog`, `SimReplay`, `SimDyno`, `SimModel` (all the assumptions in one file) in `:core`, tests in `SimTest`; screen `SimActivity`
 with `SimChartView` and `SimMapView` (Canvas, drawn only when data changes).
+
+### Fuel helper (idle and cruise cleanup from your trims)
+
+On the **Simulate** screen, **Fuel helper** reads a Jeep Dash drive log (the last one you loaded there, or tap **Drive log**) and
+suggests Fuel A changes cell by cell from the computer's own trims. Nothing is estimated: the number is the log's
+short-term plus long-term trim (positive = the computer was adding fuel, so the cell was too lean and gets that percent more).
+
+- **Used:** closed-loop samples only. **Left out:** open loop (MAP 85 kPa or more, or wide throttle), fuel cut, engine under 160 F,
+  short-term trim frozen at one value for 8 s or more, throttle/MAP/rpm moving fast, and rows where the trim was only carried forward.
+  The top of the screen says how many seconds went where.
+- Each sample's time is shared over the four cells around it, the way the computer interpolates. A cell needs 4 s to be listed;
+  confidence is **low** under 10 s, **medium** under 25 s, **high** above. Low-confidence cells start unticked. Under 1.5 % is treated as noise.
+- Each pass moves a cell at most **5 %**; if more is wanted it says so, so drive again and repeat.
+- **Lean flags:** a suggestion that takes fuel out is called out, and above 60 kPa it is marked knock-prone (no knock sensor: listen for ping).
+- **Mechanical warning:** if idle trims average 8 % or more off zero (rich idle, low idle vacuum, the cylinder 8 leak), the idle cells start
+  unticked and a warning says to find the cause first; tuning over it would hide it.
+- **Apply** puts the ticked cells in the editor's working copy (Fuel A only: the code reads Fuel B only while EGR is on, and it never is; undoable there). It never flashes anything.
+  After a flash, reset the learned values so the long-term trims relearn.
+- Only narrowband trims are used. Wide-open throttle is open loop and needs a wideband; a `wb_afr` log column is read but not used yet.
+
+Code: `FuelHelper` in `:core` (tests in `FuelHelperTest`; set `JEEP_DRIVE_LOG` to run it on a real log); screen `FuelHelperActivity`.
 
 ### Tables: help (gestures, pen, tilt, renderer)
 

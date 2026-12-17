@@ -3,7 +3,11 @@ package com.strickland.jeeptune;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentResolver;
+import android.content.BroadcastReceiver;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.os.SystemClock;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Typeface;
@@ -29,6 +33,7 @@ import com.strickland.jeeptune.core.CalImage;
 import com.strickland.jeeptune.core.CalTable;
 import com.strickland.jeeptune.core.CellInfo;
 import com.strickland.jeeptune.core.Checksum;
+import com.strickland.jeeptune.core.LiveCells;
 import com.strickland.jeeptune.core.ReadJob;
 import com.strickland.jeeptune.core.Risk;
 import com.strickland.jeeptune.core.TableGroups;
@@ -73,6 +78,18 @@ public final class EditActivity extends Activity implements EditGridView.Listene
     private GlRenderer gl;
 
     private EditGridView grid;
+    // live feed from Jeep Dash: what the engine did in each cell of this table, shown on the grid
+    private static final String ACTION_LIVE = "com.strickland.jeepdash.action.LIVE";
+    private static final long LIVE_STALE_MS = 2500;
+    private LiveCells cells;
+    private CalDef.TableDef cellsFor;
+    private int liveMode = EditGridView.LIVE_TRIM;
+    private long liveAt;
+    private boolean liveOn;
+    private TextView tvLive;
+    private LinearLayout liveBar;
+    private Button bLiveTrim, bLiveTiming, bLiveKnock;
+    private final android.os.Handler liveUi = new android.os.Handler(android.os.Looper.getMainLooper());
     private ScrollView scalarScroll;
     private Shell shell;
     private TableList list;
@@ -284,6 +301,27 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         bar.addView(bExport, lp(-2, -2, 8, 0));
         center.addView(bar);
 
+        liveBar = row();
+        liveBar.setGravity(Gravity.CENTER_VERTICAL);
+        tvLive = text("", 12, DIM);
+        tvLive.setSingleLine(true);
+        tvLive.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        liveBar.addView(tvLive, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout liveBox = Ui.segBox(this);
+        bLiveTrim = Ui.segButton(liveBox, "Trim");
+        bLiveTiming = Ui.segButton(liveBox, "Timing");
+        bLiveKnock = Ui.segButton(liveBox, "Knock");
+        bLiveTrim.setOnClickListener(v -> setLiveMode(EditGridView.LIVE_TRIM));
+        bLiveTiming.setOnClickListener(v -> setLiveMode(EditGridView.LIVE_TIMING));
+        bLiveKnock.setOnClickListener(v -> setLiveMode(EditGridView.LIVE_KNOCK));
+        liveBar.addView(liveBox, lp(-2, -2, 8, 0));
+        Button liveClear = button("Clear live");
+        liveClear.setOnClickListener(v -> { Work.live.clear(); cells = null; cellsFor = null; showLive(); });
+        liveBar.addView(liveClear, lp(-2, -2, 8, 0));
+        liveBar.setVisibility(View.GONE);
+        center.addView(liveBar, lp(-1, -2, 0, 8));
+        setLiveMode(liveMode);
+
         FrameLayout stage = new FrameLayout(this);
         stage.setBackground(shape(Ui.STAGE, BORDER, 16));
         stage.setPadding(dp(4), dp(8), dp(12), dp(12));
@@ -463,6 +501,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
             curT = null;
             baseT = null;
         }
+        showLive();
         if (has && onScalars()) renderScalars();
         shell.file(has ? "working copy of " + baseName : "no file open");
         enable(bUndo, has && edit.canUndo());
@@ -501,12 +540,81 @@ public final class EditActivity extends Activity implements EditGridView.Listene
     protected void onStart() {
         super.onStart();
         if (gl != null) gl.onResume();
+        IntentFilter f = new IntentFilter(ACTION_LIVE);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(liveReceiver, f, Context.RECEIVER_EXPORTED);
+        else registerReceiver(liveReceiver, f);
+        liveUi.postDelayed(liveCheck, 1000);
+        showLive();
     }
 
     @Override
     protected void onStop() {
+        liveUi.removeCallbacks(liveCheck);
+        try { unregisterReceiver(liveReceiver); } catch (IllegalArgumentException ignored) { }
         if (gl != null) gl.onPause();
         super.onStop();
+    }
+
+    // ---------- live feed from Jeep Dash ----------
+
+    private final BroadcastReceiver liveReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            float rpm = i.getFloatExtra("rpm", Float.NaN), map = i.getFloatExtra("map_kpa", Float.NaN);
+            if (Float.isNaN(rpm) || Float.isNaN(map)) return;
+            float stft = i.getFloatExtra("stft", Float.NaN), ltft = i.getFloatExtra("ltft", Float.NaN),
+                    spark = i.getFloatExtra("spark", Float.NaN), knock = i.getFloatExtra("knock_v", Float.NaN);
+            Work.live.add(rpm, map, stft, ltft, spark, knock);
+            liveAt = SystemClock.elapsedRealtime();
+            liveOn = true;
+            if (curT == null || !curT.hasRealAxes() || view3d || onScalars()) { showLive(); return; }
+            if (cells == null || cellsFor != curT.def || cells.rows != curT.rows || cells.cols != curT.cols) {
+                cells = Work.live.bin(curT);          // includes this reading
+                cellsFor = curT.def;
+                if (cells != null) cells.markCurrent(curT.rowPos(rpm), curT.colPos(map));
+            } else {
+                cells.add(curT.rowPos(rpm), curT.colPos(map), stft, ltft, spark, knock);
+            }
+            showLive();
+        }
+    };
+
+    private final Runnable liveCheck = new Runnable() {
+        @Override public void run() {
+            if (liveOn && SystemClock.elapsedRealtime() - liveAt > LIVE_STALE_MS) {
+                liveOn = false;
+                if (cells != null) cells.clearCurrent();
+                showLive();
+            }
+            liveUi.postDelayed(this, 1000);
+        }
+    };
+
+    private void setLiveMode(int m) {
+        liveMode = m;
+        Ui.seg(bLiveTrim, m == EditGridView.LIVE_TRIM);
+        Ui.seg(bLiveTiming, m == EditGridView.LIVE_TIMING);
+        Ui.seg(bLiveKnock, m == EditGridView.LIVE_KNOCK);
+        if (grid != null) showLive();
+    }
+
+    /** Bar above the grid (tables with real rpm and MAP axes only) and the cell figures on it. */
+    private void showLive() {
+        if (grid == null || liveBar == null) return;
+        boolean can = curT != null && curT.hasRealAxes() && !view3d && !onScalars();
+        liveBar.setVisibility(can ? View.VISIBLE : View.GONE);
+        if (!can) { grid.setLive(null, liveMode); return; }
+        if (cells == null || cellsFor != curT.def || cells.rows != curT.rows || cells.cols != curT.cols) {
+            cells = Work.live.size() == 0 ? null : Work.live.bin(curT);
+            cellsFor = curT.def;
+            if (cells != null && !liveOn) cells.clearCurrent();
+        }
+        grid.setLive(cells, liveMode);
+        if (!liveOn) {
+            tvLive.setText(Work.live.size() == 0 ? "Live: waiting for Jeep Dash (it must be linked and reading)"
+                    : "Live: Jeep Dash is not sending now, showing " + Work.live.size() + " readings kept");
+        } else {
+            tvLive.setText("Live from Jeep Dash: " + Work.live.size() + " readings in the cells; teal outline = where the engine is now");
+        }
     }
 
     @Override

@@ -11,12 +11,13 @@ import java.util.Locale;
  */
 public final class SimLog {
     public static final double HOLD_MS = 10000;
-    public static final String[] COLS = {"rpm", "map_kpa", "spark", "inj_ms", "stft", "ltft", "iat", "coolant", "throttle", "speed", "baro"};
-    public static final int RPM = 0, MAP = 1, SPARK = 2, INJ = 3, STFT = 4, LTFT = 5, IAT = 6, COOLANT = 7, THROTTLE = 8, SPEED = 9, BARO = 10;
+    public static final String[] COLS = {"rpm", "map_kpa", "spark", "inj_ms", "stft", "ltft", "iat", "coolant", "throttle", "speed", "baro", "wb_afr"};
+    public static final int RPM = 0, MAP = 1, SPARK = 2, INJ = 3, STFT = 4, LTFT = 5, IAT = 6, COOLANT = 7, THROTTLE = 8, SPEED = 9, BARO = 10, WB_AFR = 11;
 
     public double[] t = new double[0];              // ms
     public final double[][] v = new double[COLS.length][0];
     public boolean[] sparkFresh = new boolean[0];   // spark was read on this row, not carried forward
+    public boolean[] trimFresh = new boolean[0];    // short-term trim was read on this row, not carried forward
     public final boolean[] has = new boolean[COLS.length];
 
     public int count() { return t.length; }
@@ -51,7 +52,7 @@ public final class SimLog {
         double[] last = new double[COLS.length], lastT = new double[COLS.length];
         java.util.Arrays.fill(last, Double.NaN);
         List<double[]> rows = new ArrayList<>();
-        List<Boolean> fresh = new ArrayList<>();
+        List<Boolean> fresh = new ArrayList<>(), tfresh = new ArrayList<>();
         for (; li < lines.length; li++) {
             String l = lines[li];
             if (l.isEmpty() || l.charAt(0) == '#') continue;
@@ -60,28 +61,32 @@ public final class SimLog {
             if (Double.isNaN(tm)) continue;
             double[] row = new double[COLS.length + 1];
             row[COLS.length] = tm;
-            boolean sf = false, own = true;
+            boolean sf = false, tf = false, own = true;
             for (int c = 0; c < COLS.length; c++) {
                 double x = idx[c] >= 0 ? cell(f, idx[c]) : Double.NaN;
                 if (!Double.isNaN(x)) {
                     last[c] = x;
                     lastT[c] = tm;
                     if (c == SPARK) sf = true;
+                    if (c == STFT) tf = true;
                 } else if (c == RPM || c == MAP) own = false;
                 row[c] = !Double.isNaN(last[c]) && tm - lastT[c] <= HOLD_MS ? last[c] : Double.NaN;
             }
             if (!own) continue;
             rows.add(row);
             fresh.add(sf);
+            tfresh.add(tf);
         }
         int n = rows.size();
         out.t = new double[n];
         out.sparkFresh = new boolean[n];
+        out.trimFresh = new boolean[n];
         for (int c = 0; c < COLS.length; c++) out.v[c] = new double[n];
         for (int i = 0; i < n; i++) {
             double[] r = rows.get(i);
             out.t[i] = r[COLS.length];
             out.sparkFresh[i] = fresh.get(i);
+            out.trimFresh[i] = tfresh.get(i);
             for (int c = 0; c < COLS.length; c++) out.v[c][i] = r[c];
         }
         return out;

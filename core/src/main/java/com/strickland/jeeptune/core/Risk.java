@@ -25,7 +25,7 @@ public final class Risk {
 
     public static final class Flag {
         public final Level level;
-        public final String kind, tableId, text;     // kind: knock, lean, rich, rev, idle, heat, unconfirmed, speed
+        public final String kind, tableId, text;     // kind: knock, lean, rich, rev, idle, heat, unconfirmed, unused, speed
         Flag(Level level, String kind, String tableId, String text) {
             this.level = level;
             this.kind = kind;
@@ -88,6 +88,11 @@ public final class Risk {
             }
             if (up.n == 0 && down.n == 0) continue;
             String id = td.id, name = td.cleanName();
+            if (unused(cur, td)) {
+                out.add(new Flag(Level.CAUTION, "unused", id, "No effect: " + name + " is only read while EGR is commanded on, and EGR is "
+                        + "switched off in this calibration. The engine runs on " + inUse(cur.def, td) + "; make the change there."));
+                continue;
+            }
             int dec = Math.max(t.dec, 1);
             if (id.startsWith("spark") && up.n > 0) {
                 boolean hard = up.hiLoad > 0 || !mapCols(t);
@@ -155,6 +160,24 @@ public final class Risk {
                     name + " is not confirmed in the definition yet. Treat this edit as a guess until it is checked."));
         }
         return out;
+    }
+
+    /** Flash addresses of the EGR enable thresholds (coolant and throttle); 0xFF in both means EGR can never turn on. */
+    static final int EGR_MIN_COOLANT = 0x39BF, EGR_MIN_THROTTLE = 0x39BA;
+
+    /**
+     * True when the def marks a table as possibly unused and this image shows the computer never reads it. "egrOff":
+     * the EGR enable thresholds are at their maximum, so the EGR-on spark and fuel tables are never selected.
+     */
+    public static boolean unused(CalImage img, CalDef.TableDef td) {
+        if (!"egrOff".equals(td.unused) || img.data.length <= EGR_MIN_COOLANT) return false;
+        return (img.data[EGR_MIN_COOLANT] & 0xFF) == 0xFF && (img.data[EGR_MIN_THROTTLE] & 0xFF) == 0xFF;
+    }
+
+    /** Name of the table that runs instead of an unused "B" table (sparkB -> sparkA, fuelB -> fuelA). */
+    private static String inUse(CalDef def, CalDef.TableDef td) {
+        CalDef.TableDef a = td.id.endsWith("B") ? def.table(td.id.substring(0, td.id.length() - 1) + "A") : null;
+        return a == null ? "the A table" : a.cleanName();
     }
 
     public static Level worst(List<Flag> flags) {
