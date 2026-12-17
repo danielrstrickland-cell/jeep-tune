@@ -80,6 +80,33 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the sep
 - **Checksum:** the computer adds up bytes 0x00000-0x2B3FF (8-bit) at key-off and compares with the byte at 0x2742. Export changes the
   unused byte at 0x2B3FF so the sum still matches. Logic: `core/.../Checksum.java`, edits `CalEdit.java`, flags `Risk.java`.
 
+## Simulate (test an edit before flashing)
+
+**Simulate** in the table editor's top row compares the edit in progress with stock. It reads the editor's two files and a drive log only.
+It never talks to the dongle or the engine computer and never changes a file. One page:
+
+- **What this drive says** (left). Tap **Drive log…** and pick a Jeep Dash drive CSV. The log is replayed through the stock and the edited
+  Fuel A and Spark A tables. You get: time spent where the edit changes anything; **Lean under load** (fuel cut where the engine ran in open
+  loop); **Knock-prone** (timing added at 60 kPa or more, worse when intake air was 140 F or hotter, or at 80 kPa and up); the fuel trim the
+  computer logged against the trim it would need with the edit; and how many edited cells the drive never reached. The last log is kept,
+  so coming back from the editor replays it against the new edit.
+- **Check line.** Under the title the screen says how well the stock tables explain the log (logged injector pulse width against Fuel A,
+  logged timing against Spark A). On the Dec 2026 drives Fuel A matched within about 5 to 10 percent.
+- **Virtual dyno** (top right). A full-throttle pull for stock (dashed) and the edit (solid): torque, power, 0-60 and the biggest change.
+  Any timing or fuel warning for full throttle shows on the left next to it.
+- **Where you drove** (bottom right). The rpm x MAP grid: grey = time spent, amber outline = edited cell, red = timing added, blue = fuel
+  removed, green = fuel added. Tap a cell for time, change, and logged against predicted trim.
+
+**What is real and what is estimated.** Table values, time in cells, logged trims, intake temperature and the timing or fuel change are
+real. Anything tagged **est.** is an educated estimate: the dyno, 0-60, air/fuel numbers, predicted trims and the open/closed loop split.
+**Estimates used** on the left lists every assumption (tap to open). The main ones: the stock curve takes its shape from the stock fuel
+table and is scaled to the factory rating (345 lb-ft at 3200, 245 hp at 4000); stock full-throttle air/fuel is assumed 12.8:1; best
+timing is assumed 28 to 36 degrees; knock is **not** modelled, so a timing gain is only real if the engine does not ping (no knock sensor).
+Use the dyno to compare two files, not as a horsepower figure.
+
+Code: `SimLog`, `SimReplay`, `SimDyno`, `SimModel` (all the assumptions in one file) in `:core`, tests in `SimTest`; screen `SimActivity`
+with `SimChartView` and `SimMapView` (Canvas, drawn only when data changes).
+
 ### Tables: help (gestures, pen, tilt, renderer)
 
 **Renderer setting.** The header button **Renderer: Native 3D / Web** switches drawing and remembers the choice. *Native* is the default:

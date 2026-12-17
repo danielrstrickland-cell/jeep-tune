@@ -276,6 +276,9 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         head.addView(bRedo, lp(-2, -2, 6, 0));
         head.addView(bStock, lp(-2, -2, 6, 0));
         head.addView(open, lp(-2, -2, 6, 0));
+        Button sim = button("Simulate");
+        sim.setOnClickListener(v -> { persist(); startActivity(new Intent(this, SimActivity.class)); });
+        head.addView(sim, lp(-2, -2, 6, 0));
         head.addView(bExport, lp(-2, -2, 6, 0));
         bExport.setBackground(shape(AMBER, AMBER, 8));
         bExport.setTextColor(0xFF1A1206);
