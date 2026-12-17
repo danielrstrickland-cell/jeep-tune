@@ -1,6 +1,6 @@
 # Jeep Tune
 
-A small Android app (one screen, "Read Test") that copies the flash memory out of a 1998 Jeep JTEC engine
+A small Android app that copies the flash memory out of a 1998 Jeep JTEC engine
 computer through a GearWrench/XTOOL Bluetooth OBD dongle (Chrysler SCI). It saves progress every 64 bytes and
 can resume, then compares two full reads to give a verified copy.
 
@@ -32,15 +32,32 @@ Jeep Tune owns the dongle while reading. It tells Jeep Dash (`com.strickland.jee
 - Receiver side: register for the action (manifest receiver, exported) and treat the dongle as busy until `busy=false`
   or until about 90 s pass with no heartbeat (covers a killed Jeep Tune process).
 
+## Help: getting around (one workspace)
+
+Every screen has the same bar across the top with the four steps of the job. Tap a step to go there; each screen keeps its place.
+
+1. **Read** copies the engine computer to a file. The line under it shows the last verified read.
+2. **Tables** is the workspace: the list of tables on the left (under Spark, Fuel, Idle and shift), the table in the middle, tools on the
+   right. The **View / Edit** switch above the table changes between looking (compare, hit map, replay, slice) and changing values.
+   Both show the same table, and Edit takes the file that is open in View. **Grid / 3D / Slice** sits next to it.
+3. **Simulate** replays a drive log against the edit and shows the estimated dyno.
+4. **Export** saves the edited `.bin` (it asks first, and says so when there is nothing to export). Nothing is ever sent to the Jeep.
+
+The line under "Jeep Tune" is the file the screen is working on. A table marked **unsure** is not confirmed in the definition yet;
+**edited** marks tables you have changed.
+
+**Theme** (top right) picks the look: Midnight, Galaxy, Forest or Daytime. It also sets the table colours. The screens are flat glass
+panels with no blur or animation, so they cost the tablet nothing once drawn.
+
 ## Tables (calibration viewer)
 
-The **Tables** button on the main screen opens a **read-only** viewer for calibration tables in a `.bin` you already have
+The **Tables** step, with the switch on **View**, is a **read-only** viewer for calibration tables in a `.bin` you already have
 (a saved read, or any file via the file picker). It never talks to the engine computer, sends no dongle frames (the `Frames.java`
-allow-list is untouched), and never writes or edits a `.bin` (editing is the separate **Edit tables** screen below).
+allow-list is untouched), and never writes or edits a `.bin` (editing is the **Edit** side of the switch, below).
 
 - Shows the file name, a part-number check against the definition (the part number is stored as BCD digits at flash 0x273F, also 0x2746; the viewer shows "Part 56041519 ✓" or what the file holds instead), and the SHA-256 (tap to copy).
-- Chips: Spark A, Spark B, After-start spark, Fuel A, Fuel B, Charge temp retard, Coolant retard, Idle spark curves, Idle rpm, 3-4 shift.
-  **Scalars** lists rev limit, speed constant and others with units (inline side panel, collapsible; so is **Changes**). A `?` means the definition is not confirmed yet.
+- Table list: Spark A, Spark B, After-start spark, Fuel A, Fuel B, Charge temp retard, Coolant retard, Idle spark curves, Idle rpm, 3-4 shift.
+  **Scalars** on the right lists rev limit, speed constant and others with units; **Changes** appears next to it when a compare file is open. **Open**, **Compare** and **Tune log** are in the file card above them. A `?` means the definition is not confirmed yet.
 - Views: **Grid** heat map (rpm rows, MAP columns, tap a cell for address, raw and scaled value; pinch to zoom, swipe to change table),
   **3D** surface and **Slice** (slider picks an rpm row, value vs MAP). Curves show as a line chart.
   Tables whose axes are not known yet show index numbers 0..n.
@@ -53,7 +70,7 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the sep
 
 ## Edit tables (calibration editor)
 
-**Edit tables** on the main screen (or **Edit…** in the Tables viewer, which hands over the open file) changes calibration values on a
+**Edit** on the Tables step (it takes the file open in View) changes calibration values on a
 **working copy** of a `.bin` and exports a new file. **It never sends anything to the engine computer**: it does not use the dongle, and the
 `Frames.java` allow-list is untouched. The file you open is never changed.
 
@@ -68,8 +85,8 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the sep
   saved after every change and picked up again next time (undo history is not kept across restarts).
 - **Selecting:** tap a cell, drag for a block, tap a row or column heading for all of it, tap the top-left corner for the whole table.
 - **Side panel:** shows the selection and how far it is from stock, four step buttons (degrees in 0.5 / 1.0, fuel in 1% / 5%, other
-  tables in stored steps), **Set value**, **± %**, **Smooth** (averages each selected cell with its neighbours) and **Stock**
-  (puts the selection back). Changed cells are outlined warm (raised) or cool (lowered); a dot marks chips with changes.
+  tables in stored steps), **Set**, **± %**, **Smooth** (averages each selected cell with its neighbours) and **Stock**
+  (puts the selection back). Changed cells are outlined warm (raised) or cool (lowered); the list marks changed tables **edited**. **Undo**, **Redo** and **Show stock** are at the bottom of the panel.
 - **3D** switches the grid to the same 3D surface as the Tables viewer (drag to orbit, pinch to zoom, double-tap to reset), showing your
   edited table with stock as a translucent ghost and changed cells tinted. Tap a cell on the surface to select it; the side panel then
   edits it and the surface updates. Block selection is done in the grid. Curves show as a line chart.
@@ -92,10 +109,10 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the sep
 
 ## Simulate (test an edit before flashing)
 
-**Simulate** in the table editor's top row compares the edit in progress with stock. It reads the editor's two files and a drive log only.
+The **Simulate** step compares the edit in progress with stock. It reads the editor's two files and a drive log only.
 It never talks to the dongle or the engine computer and never changes a file. One page:
 
-- **What this drive says** (left). Tap **Drive log…** and pick a Jeep Dash drive CSV. The log is replayed through the stock and the edited
+- **What this drive says** (left). Tap **Drive log** and pick a Jeep Dash drive CSV. The log is replayed through the stock and the edited
   Fuel A and Spark A tables. You get: time spent where the edit changes anything; **Lean under load** (fuel cut where the engine ran in open
   loop); **Knock-prone** (timing added at 60 kPa or more, worse when intake air was 140 F or hotter, or at 80 kPa and up); the fuel trim the
   computer logged against the trim it would need with the edit; and how many edited cells the drive never reached. The last log is kept,
@@ -119,7 +136,7 @@ with `SimChartView` and `SimMapView` (Canvas, drawn only when data changes).
 
 ### Tables: help (gestures, pen, tilt, renderer)
 
-**Renderer setting.** The header button **Renderer: Native 3D / Web** switches drawing and remembers the choice. *Native* is the default:
+**Renderer setting.** The **3D drawn by** button (View, right panel) switches drawing between this app and a web view and remembers the choice. *Native* is the default:
 OpenGL ES 3.0 (2.0 if 3.0 is missing) for the 3D surface and Canvas for the grid and slice, with no WebView. *Web* is the older plotly.js
 renderer, kept as a fallback (no tilt, no pen card, no Reset view there).
 
@@ -129,7 +146,7 @@ renderer, kept as a fallback (no tilt, no pen card, no Reset view there).
 - One finger drag: orbit. Two fingers: twist to roll, pinch to zoom, drag to pan.
 - Double-tap: reset the camera (also the **Reset view** button). Tap: select a cell.
 - Swipe in from the left or right screen edge: previous / next table. The grid and slice views use the same edge swipe; the grid also pinches and pans.
-- The surface is lit and smooth shaded in the amber ramp. **Ghost stock** draws the compare file as a translucent surface; changed cells
+- The surface is lit and smooth shaded in the theme's colours. **Ghost stock** draws the compare file as a translucent surface; changed cells
   are tinted warm (raised) or cool (lowered) and outlined; **Hit map** colors by log samples. The replay/live dot glows and leaves a ~3 s trail.
 - It redraws only when something changes and runs at the display rate (90 fps on the tablet) only while a replay plays, a live dot shows, you touch, or tilt is on.
 

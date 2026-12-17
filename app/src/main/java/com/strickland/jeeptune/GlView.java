@@ -288,7 +288,8 @@ final class GlView extends GLSurfaceView {
             tex = tx[0];
             meshSeen = -1;       // everything is re-uploaded (new context)
             labelSeen = -1;
-            GLES20.glClearColor(0.055f, 0.071f, 0.09f, 1f);
+            int bg = Ui.STAGE;     // the panel the surface sits in
+            GLES20.glClearColor(((bg >> 16) & 255) / 255f, ((bg >> 8) & 255) / 255f, (bg & 255) / 255f, 1f);
         }
 
         @Override public void onSurfaceChanged(GL10 gl, int w, int h) {

@@ -43,10 +43,11 @@ import java.util.Locale;
  */
 public final class SimActivity extends Activity {
     private static final int REQ_LOG = 1;
-    private static final int BG = MainActivity.BG, PANEL = MainActivity.PANEL, BORDER = MainActivity.BORDER, TEXT = MainActivity.TEXT,
-            DIM = MainActivity.DIM, AMBER = MainActivity.AMBER, AMBER_BG = MainActivity.AMBER_BG, AMBER_TX = MainActivity.AMBER_TX,
-            GREEN = MainActivity.GREEN, CHIP = MainActivity.CHIP;
-    private static final int RED_BG = 0xFF3A1414, RED_TX = 0xFFFF8A80, GREEN_BG = 0xFF12301F;
+    // the theme's colours, read when the screen is built (a theme change rebuilds the screen)
+    private final int PANEL = Ui.PANEL, BORDER = Ui.BORDER, TEXT = Ui.TEXT, DIM = Ui.DIM, AMBER_BG = Ui.WARN_BG, AMBER_TX = Ui.WARN_TX,
+            GREEN = Ui.GREEN, RED_BG = Ui.RED_BG, RED_TX = Ui.RED_TX, GREEN_BG = Ui.GREEN_BG;
+    private final int uiVersion = Ui.version;
+    private Shell shell;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private CalDef def;
@@ -80,6 +81,8 @@ public final class SimActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (def == null) return;
+        if (uiVersion != Ui.version) { recreate(); return; }
+        shell.refresh();
         File fw = new File(editorDir(), "work.bin");
         long stamp = fw.exists() ? fw.lastModified() * 31 + fw.length() : -1;
         if (stamp != sessionStamp || base == null) {       // first open, or the edit changed while we were away
@@ -157,53 +160,12 @@ public final class SimActivity extends Activity {
 
     // ---------- screen ----------
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private android.graphics.drawable.GradientDrawable shape(int fill, int stroke, int radius) {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(fill);
-        g.setStroke(dp(1), stroke);
-        g.setCornerRadius(dp(radius));
-        return g;
-    }
-
-    private TextView text(String s, int sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        return t;
-    }
-
-    private TextView pill(int bg, int fg) {
-        TextView t = text("", 12, fg);
-        t.setBackground(shape(bg, bg, 20));
-        t.setPadding(dp(12), dp(5), dp(12), dp(5));
-        return t;
-    }
-
-    private Button button(String s) {
-        Button b = new Button(this);
-        b.setText(s);
-        b.setAllCaps(false);
-        b.setTextSize(13);
-        b.setMinHeight(dp(40));
-        b.setMinimumHeight(dp(40));
-        b.setMinWidth(dp(48));
-        b.setMinimumWidth(dp(48));
-        b.setPadding(dp(10), 0, dp(10), 0);
-        b.setBackground(shape(CHIP, BORDER, 8));
-        b.setTextColor(TEXT);
-        return b;
-    }
-
-    private LinearLayout card() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(shape(PANEL, BORDER, 10));
-        l.setPadding(dp(12), dp(10), dp(12), dp(10));
-        return l;
-    }
+    private int dp(int v) { return Ui.dp(this, v); }
+    private android.graphics.drawable.GradientDrawable shape(int fill, int stroke, int radius) { return Ui.shape(this, fill, stroke, radius); }
+    private TextView text(String s, int sp, int color) { return Ui.text(this, s, sp, color); }
+    private TextView pill(int bg, int fg) { return Ui.pill(this, bg, fg); }
+    private Button button(String s) { return Ui.button(this, s); }
+    private LinearLayout card() { return Ui.card(this); }
 
     private LinearLayout.LayoutParams lp(int w, int h, int left, int top) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
@@ -212,47 +174,39 @@ public final class SimActivity extends Activity {
         return p;
     }
 
-    private TextView title(String s) {
-        TextView t = text(s, 15, TEXT);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        return t;
-    }
+    private TextView title(String s) { return Ui.title(this, s, 15); }
 
     private View build() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
-        root.setPadding(dp(14), dp(6), dp(14), dp(8));
+        root.setBackground(Ui.background());
+        root.setPadding(dp(16), dp(8), dp(16), dp(16));
+        shell = new Shell(this, Shell.SIMULATE);
+        root.addView(shell.view);
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button("‹ Editor");
-        back.setOnClickListener(v -> finish());
-        head.addView(back);
-        TextView t = text("Simulate", 18, TEXT);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        head.addView(t, lp(-2, -2, 12, 0));
         tvFile = text("", 13, DIM);
         tvFile.setSingleLine(true);
         tvFile.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1);
-        fl.leftMargin = dp(12);
-        head.addView(tvFile, fl);
+        head.addView(tvFile, new LinearLayout.LayoutParams(0, -2, 1));
         pillRisk = pill(RED_BG, RED_TX);
         head.addView(pillRisk, lp(-2, -2, 8, 0));
         TextView safe = pill(GREEN_BG, GREEN);
         safe.setText("Nothing is sent to the Jeep");
         head.addView(safe, lp(-2, -2, 8, 0));
-        Button log = button("Drive log…");
+        Button log = button("Drive log");
         log.setOnClickListener(v -> pickLog());
         head.addView(log, lp(-2, -2, 8, 0));
-        root.addView(head);
+        root.addView(head, lp(-1, -2, 0, 12));
 
         LinearLayout body = new LinearLayout(this);
         // Left: what the drive says.
         ScrollView sv = new ScrollView(this);
+        sv.setBackground(Ui.glass(this));
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
+        left.setPadding(dp(16), dp(12), dp(16), dp(12));
         left.addView(title("What this drive says"));
         tvLog = text("", 13, DIM);
         left.addView(tvLog, lp(-1, -2, 0, 2));
@@ -302,15 +256,16 @@ public final class SimActivity extends Activity {
         tvCell.setEllipsize(android.text.TextUtils.TruncateAt.END);
         mc.addView(tvCell, lp(-1, -2, 0, 4));
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, 0, 1.15f);
-        mlp.topMargin = dp(10);
+        mlp.topMargin = dp(12);
         right.addView(mc, mlp);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, -1, 2);
         rlp.leftMargin = dp(12);
         body.addView(right, rlp);
 
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, 0, 1);
-        blp.topMargin = dp(8);
+        blp.topMargin = dp(12);
         root.addView(body, blp);
+        Fit.apply(root);
         return root;
     }
 
@@ -320,8 +275,8 @@ public final class SimActivity extends Activity {
         boolean danger = level == Risk.Level.DANGER, caution = level == Risk.Level.CAUTION;
         TextView t = text((danger ? "Danger  ·  " : caution ? "Caution  ·  " : "") + (estimated ? "est.  ·  " : "") + s, 13,
                 danger ? RED_TX : caution ? AMBER_TX : TEXT);
-        t.setBackground(danger ? shape(RED_BG, RED_BG, 8) : caution ? shape(AMBER_BG, AMBER_BG, 8) : shape(PANEL, BORDER, 8));
-        t.setPadding(dp(10), dp(8), dp(10), dp(8));
+        t.setBackground(danger ? shape(RED_BG, 0, 12) : caution ? shape(AMBER_BG, 0, 12) : shape(PANEL, BORDER, 12));
+        t.setPadding(dp(12), dp(8), dp(12), dp(8));
         flagBox.addView(t, lp(-1, -2, 0, 8));
     }
 
@@ -329,8 +284,10 @@ public final class SimActivity extends Activity {
         flagBox.removeAllViews();
         if (base == null) {
             tvFile.setText("");
+            shell.file("no edit open");
+            shell.sub(Shell.SIMULATE, "Needs an edit first");
             pillRisk.setVisibility(View.GONE);
-            tvLog.setText("No edit in progress. Open a .bin in the table editor first, then come back here.");
+            tvLog.setText("No edit in progress. Open a .bin under Tables, Edit first, then come back here.");
             chart.setDyno(null);
             map.setReplay(null);
             tvCell.setText("");
@@ -338,6 +295,8 @@ public final class SimActivity extends Activity {
             return;
         }
         tvFile.setText(fileName + "  ·  edited vs stock");
+        shell.file("working copy of " + fileName);
+        shell.sub(Shell.SIMULATE, replay == null ? "Needs a drive log" : logName);
         List<SimReplay.Flag> flags = new ArrayList<>();
         if (replay != null) flags.addAll(replay.flags);
         if (dyno != null) flags.addAll(dyno.notes());
@@ -347,11 +306,11 @@ public final class SimActivity extends Activity {
         else {
             pillRisk.setVisibility(View.VISIBLE);
             pillRisk.setText(danger > 0 ? danger + " danger" : caution + (caution == 1 ? " caution" : " cautions"));
-            pillRisk.setBackground(danger > 0 ? shape(RED_BG, RED_BG, 20) : shape(AMBER_BG, AMBER_BG, 20));
+            pillRisk.setBackground(danger > 0 ? shape(RED_BG, 0, 14) : shape(AMBER_BG, 0, 14));
             pillRisk.setTextColor(danger > 0 ? RED_TX : AMBER_TX);
         }
         if (replay == null) {
-            tvLog.setText("No drive log loaded. Tap Drive log… and pick a Jeep Dash drive CSV to see what this edit does on a real drive. The dyno on the right needs no log.");
+            tvLog.setText("No drive log loaded. Tap Drive log and pick a Jeep Dash drive CSV to see what this edit does on a real drive. The dyno on the right needs no log.");
             tvCell.setText("");
         } else {
             StringBuilder sb = new StringBuilder(logName).append("  ·  ").append(SimReplay.dur(replay.runSeconds)).append(" running  ·  ")
@@ -367,8 +326,8 @@ public final class SimActivity extends Activity {
         if (showEstimates) for (String l : SimModel.lines()) eb.append("\n\n").append(l);
         else eb.append("  ·  factory rating, full-throttle air/fuel, best timing, trim limit, vehicle weight. Tap to show all.");
         est.setText(eb);
-        est.setBackground(shape(PANEL, BORDER, 8));
-        est.setPadding(dp(10), dp(8), dp(10), dp(8));
+        est.setBackground(shape(PANEL, BORDER, 12));
+        est.setPadding(dp(12), dp(8), dp(12), dp(8));
         est.setOnClickListener(v -> { showEstimates = !showEstimates; refresh(); });
         flagBox.addView(est, lp(-1, -2, 0, 8));
 

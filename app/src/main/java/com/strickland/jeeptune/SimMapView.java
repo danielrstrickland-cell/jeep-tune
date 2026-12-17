@@ -50,27 +50,27 @@ final class SimMapView extends View {
         CalTable t = r.fuelBase;
         int rows = t.rows, cols = t.cols;
         float cw = (getWidth() - left()) / cols, ch = (getHeight() - top()) / rows, pad = dp;
-        txt.setColor(MainActivity.DIM);
+        txt.setColor(Ui.DIM);
         txt.setTextSize(Math.min(11 * dp, ch * 0.8f));
         txt.setTextAlign(Paint.Align.CENTER);
         for (int k = 0; k < cols; k++) c.drawText(String.valueOf(Math.round(t.colAxis[k])), left() + k * cw + cw / 2, 12 * dp, txt);
         for (int i = 0; i < rows; i++) {
             float y = top() + i * ch, base = y + ch / 2 + txt.getTextSize() * 0.35f;
-            txt.setColor(MainActivity.DIM);
+            txt.setColor(Ui.DIM);
             txt.setTextAlign(Paint.Align.RIGHT);
             c.drawText(String.valueOf(Math.round(t.rowAxis[i])), left() - 6 * dp, base, txt);
             txt.setTextAlign(Paint.Align.CENTER);
             for (int k = 0; k < cols; k++) {
                 SimReplay.Cell x = r.cells[i][k];
                 float x0 = left() + k * cw;
-                int color = 0xFF12171D;
+                int color = Ui.CHIP;
                 String label = null;
                 if (x.seconds > 0) {
                     double a = Math.min(1, 0.18 + Math.log10(1 + x.seconds) / 3.2);
-                    color = argb((int) (a * 0.45 * 255), MainActivity.MUTED);
-                    if (x.sparkDeg > 0.05) { color = argb((int) ((0.35 + Math.min(0.5, x.sparkDeg / 8)) * 255), MainActivity.RED); label = String.format(java.util.Locale.US, "%+.1f\u00B0", x.sparkDeg); }
+                    color = argb((int) (a * 0.45 * 255), Ui.MUTED);
+                    if (x.sparkDeg > 0.05) { color = argb((int) ((0.35 + Math.min(0.5, x.sparkDeg / 8)) * 255), Ui.RED); label = String.format(java.util.Locale.US, "%+.1f\u00B0", x.sparkDeg); }
                     else if (x.fuelPct < -0.2) { color = argb((int) ((0.35 + Math.min(0.5, -x.fuelPct / 20)) * 255), 0x569CD6); label = String.format(java.util.Locale.US, "%+.0f%%", x.fuelPct); }
-                    else if (x.fuelPct > 0.2) { color = argb((int) ((0.35 + Math.min(0.5, x.fuelPct / 20)) * 255), MainActivity.GREEN); label = String.format(java.util.Locale.US, "%+.0f%%", x.fuelPct); }
+                    else if (x.fuelPct > 0.2) { color = argb((int) ((0.35 + Math.min(0.5, x.fuelPct / 20)) * 255), Ui.GREEN); label = String.format(java.util.Locale.US, "%+.0f%%", x.fuelPct); }
                     else if (x.sparkDeg < -0.05) label = String.format(java.util.Locale.US, "%+.1f\u00B0", x.sparkDeg);
                     else if (x.seconds >= 20) label = shortTime(x.seconds);
                 }
@@ -78,12 +78,12 @@ final class SimMapView extends View {
                 c.drawRoundRect(x0 + pad, y + pad, x0 + cw - pad, y + ch - pad, 3 * dp, 3 * dp, fill);
                 boolean sel = i == selR && k == selC;
                 if (x.changed || sel) {
-                    edge.setColor(sel ? MainActivity.TEXT : MainActivity.AMBER);
+                    edge.setColor(sel ? Ui.TEXT : Ui.WARN);
                     edge.setStrokeWidth((sel ? 2 : 1) * dp);
                     c.drawRoundRect(x0 + pad, y + pad, x0 + cw - pad, y + ch - pad, 3 * dp, 3 * dp, edge);
                 }
                 if (label != null) {
-                    txt.setColor(x.changed && x.seconds > 0 && (Math.abs(x.fuelPct) > 0.2 || Math.abs(x.sparkDeg) > 0.05) ? MainActivity.TEXT : MainActivity.DIM);
+                    txt.setColor(x.changed && x.seconds > 0 && (Math.abs(x.fuelPct) > 0.2 || Math.abs(x.sparkDeg) > 0.05) ? Ui.TEXT : Ui.DIM);
                     c.drawText(label, x0 + cw / 2, base, txt);
                 }
             }

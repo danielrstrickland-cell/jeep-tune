@@ -24,10 +24,10 @@ final class SimChartView extends View {
         line.setStrokeWidth(2.2f * dp);
         line.setStrokeJoin(Paint.Join.ROUND);
         dash = new DashPathEffect(new float[]{5 * dp, 4 * dp}, 0);
-        grid.setColor(MainActivity.BORDER);
+        grid.setColor(Ui.BORDER);
         grid.setStrokeWidth(dp);
         txt.setTextSize(11 * dp);
-        txt.setColor(MainActivity.DIM);
+        txt.setColor(Ui.DIM);
     }
 
     void setDyno(SimDyno dyno) { d = dyno; invalidate(); }
@@ -49,16 +49,16 @@ final class SimChartView extends View {
         txt.setTextAlign(Paint.Align.CENTER);
         for (double v = Math.ceil(r0 / 500) * 500; v <= r1; v += 500)
             c.drawText(String.valueOf((int) v), (float) (l + (v - r0) / (r1 - r0) * (r - l)), getHeight() - 6 * dp, txt);
-        curve(c, d.tqStock, MainActivity.MUTED, true, l, r, t, b, bottom, top);
-        curve(c, d.hpStock, MainActivity.MUTED, true, l, r, t, b, bottom, top);
-        curve(c, d.tqCur, MainActivity.AMBER, false, l, r, t, b, bottom, top);
-        curve(c, d.hpCur, MainActivity.GREEN, false, l, r, t, b, bottom, top);
+        curve(c, d.tqStock, Ui.MUTED, true, l, r, t, b, bottom, top);
+        curve(c, d.hpStock, Ui.MUTED, true, l, r, t, b, bottom, top);
+        curve(c, d.tqCur, Ui.WARN, false, l, r, t, b, bottom, top);
+        curve(c, d.hpCur, Ui.GREEN, false, l, r, t, b, bottom, top);
         txt.setTextAlign(Paint.Align.LEFT);
-        txt.setColor(MainActivity.AMBER);
+        txt.setColor(Ui.WARN);
         c.drawText("torque lb-ft (est.)", l + 8 * dp, t + 12 * dp, txt);
-        txt.setColor(MainActivity.GREEN);
+        txt.setColor(Ui.GREEN);
         c.drawText("power hp (est.)", l + 8 * dp, b - 8 * dp, txt);
-        txt.setColor(MainActivity.DIM);
+        txt.setColor(Ui.DIM);
         txt.setTextAlign(Paint.Align.RIGHT);
         c.drawText("dashed = stock", r - 4 * dp, t + 12 * dp, txt);
     }

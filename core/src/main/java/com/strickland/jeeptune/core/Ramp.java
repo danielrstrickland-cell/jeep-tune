@@ -1,6 +1,9 @@
 package com.strickland.jeeptune.core;
 
-/** The colour ramp: pale blue #E6F1FB (low) to amber #BA7517 (high). */
+/**
+ * The colour ramp. On its own it is pale blue #E6F1FB (low) to amber #BA7517 (high); the app swaps in the colours of
+ * its theme with {@link #set}.
+ */
 public final class Ramp {
     private Ramp() { }
 
@@ -10,7 +13,18 @@ public final class Ramp {
     public static int argb(double t) {
         if (Double.isNaN(t)) t = 0;
         t = Math.max(0, Math.min(1, t));
-        return 0xFF000000 | mix(LOW, HIGH, t);
+        if (mid < 0) return 0xFF000000 | mix(low, high, t);
+        return 0xFF000000 | (t < MID_AT ? mix(low, mid, t / MID_AT) : mix(mid, high, (t - MID_AT) / (1 - MID_AT)));
+    }
+
+    private static final double MID_AT = 0.6;
+    private static volatile int low = LOW, mid = -1, high = HIGH;
+
+    /** Uses these three colours (low, at 60%, high) from now on. */
+    public static void set(int lowRgb, int midRgb, int highRgb) {
+        low = lowRgb & 0xFFFFFF;
+        mid = midRgb & 0xFFFFFF;
+        high = highRgb & 0xFFFFFF;
     }
 
     public static int mix(int a, int b, double t) {

@@ -52,12 +52,12 @@ import java.util.Locale;
  * and a checksum fix on export. It only ever saves a file. It never talks to the dongle or the engine computer and
  * sends no frames (the Frames.java allow-list is untouched).
  */
-public final class EditActivity extends Activity implements EditGridView.Listener, TableRenderer.Listener {
+public final class EditActivity extends Activity implements EditGridView.Listener, TableRenderer.Listener, Shell.Host {
     private static final int REQ_OPEN = 1;
-    private static final int BG = MainActivity.BG, PANEL = MainActivity.PANEL, BORDER = MainActivity.BORDER, TEXT = MainActivity.TEXT,
-            DIM = MainActivity.DIM, AMBER = MainActivity.AMBER, AMBER_BG = MainActivity.AMBER_BG, AMBER_TX = MainActivity.AMBER_TX,
-            GREEN = MainActivity.GREEN, RED = MainActivity.RED, CHIP = MainActivity.CHIP;
-    private static final int RED_BG = 0xFF3A1414, RED_TX = 0xFFFF8A80, GREEN_BG = 0xFF12301F;
+    // the theme's colours, read when the screen is built (a theme change rebuilds the screen)
+    private final int PANEL = Ui.PANEL, BORDER = Ui.BORDER, TEXT = Ui.TEXT, DIM = Ui.DIM, AMBER = Ui.WARN, AMBER_BG = Ui.WARN_BG,
+            AMBER_TX = Ui.WARN_TX, GREEN = Ui.GREEN, RED = Ui.RED, RED_BG = Ui.RED_BG, RED_TX = Ui.RED_TX, GREEN_BG = Ui.GREEN_BG;
+    private final int uiVersion = Ui.version;
 
     /** A file handed over by the Tables viewer's Edit button (too big for an Intent extra). */
     static byte[] pendingBytes;
@@ -74,9 +74,12 @@ public final class EditActivity extends Activity implements EditGridView.Listene
 
     private EditGridView grid;
     private ScrollView scalarScroll;
-    private LinearLayout chipRow, subRow, scalarBox, flagBox, changeBox, selCard;
-    private TextView tvFile, pillChanged, pillSum, tvSel, tvBig, tvEmpty;
-    private Button bUndo, bRedo, bStock, b3d, bExport;
+    private Shell shell;
+    private TableList list;
+    private int syncG = -1, syncM = -1;    // the selection last shared with the View screen
+    private LinearLayout scalarBox, flagBox, changeBox, selCard;
+    private TextView pillChanged, pillSum, tvSel, tvBig, tvEmpty;
+    private Button bUndo, bRedo, bStock, bGrid, b3d, bExport;
     private final Button[] bStep = new Button[4];
     private Button bSet, bPct, bSmooth, bBack;
     private final double[] stepAmt = new double[4];
@@ -97,25 +100,72 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         groups = TableGroups.build(def);
         setContentView(build());
         resumeSaved();
+        if (!takePending() && edit == null) chooseFile();
+        refresh();
+        if (getIntent().getBooleanExtra("export", false)) onStep(Shell.EXPORT);
+    }
+
+    /** Picks up a file handed over by the View screen. True when there was one. */
+    private boolean takePending() {
         final byte[] pb = pendingBytes;
         final String pn = pendingName;
         pendingBytes = null;
         pendingName = null;
-        if (pb != null) {
-            if (edit != null && edit.dirty() && !java.util.Arrays.equals(pb, edit.baseImage().data)) {
-                new AlertDialog.Builder(this)
-                        .setTitle("An edit is in progress")
-                        .setMessage("You have unsaved changes on " + baseName + ". Keep going with those, or drop them and start from " + pn + "?")
-                        .setPositiveButton("Keep my edit", null)
-                        .setNegativeButton("Start from " + pn, (d, w) -> start(pb, pn))
-                        .show();
-            } else if (edit == null || !java.util.Arrays.equals(pb, edit.baseImage().data)) {
-                start(pb, pn);
-            }
-        } else if (edit == null) {
-            chooseFile();
+        if (pb == null) return false;
+        if (edit != null && edit.dirty() && !java.util.Arrays.equals(pb, edit.baseImage().data)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("An edit is in progress")
+                    .setMessage("You have unsaved changes on " + baseName + ". Keep going with those, or drop them and start from " + pn + "?")
+                    .setPositiveButton("Keep my edit", null)
+                    .setNegativeButton("Start from " + pn, (d, w) -> start(pb, pn))
+                    .show();
+        } else if (edit == null || !java.util.Arrays.equals(pb, edit.baseImage().data)) {
+            start(pb, pn);
+        }
+        return true;
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (groups == null) return;
+        takePending();
+        if (i.getBooleanExtra("export", false)) onStep(Shell.EXPORT);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (groups == null) return;
+        if (uiVersion != Ui.version) { recreate(); return; }
+        Work.editMode = true;
+        // the table picked on the View screen while this one was underneath
+        if ((Work.gi != syncG || Work.mi != syncM) && Work.gi >= 0 && Work.gi < groups.size()
+                && Work.mi >= 0 && Work.mi < groups.get(Work.gi).members.size()) {
+            gi = Work.gi;
+            mi = Work.mi;
         }
         refresh();
+    }
+
+    /** Steps on the top bar: Export saves from here, and Tables is this screen already. */
+    @Override
+    public boolean onStep(int step) {
+        if (step == Shell.TABLES) return true;
+        if (step != Shell.EXPORT) return false;
+        if (edit != null && edit.dirty()) confirmExport();
+        else toast(edit == null ? "Open a file and change a value first" : "Nothing to export yet. Change a value first.");
+        return true;
+    }
+
+    private void toView() {
+        Work.editMode = false;
+        if (Work.viewBytes == null && edit != null) {
+            Work.viewBytes = edit.baseImage().data.clone();
+            Work.viewName = baseName;
+        }
+        Shell.open(this, TablesActivity.class, false);
     }
 
     private File dir() {
@@ -170,67 +220,18 @@ public final class EditActivity extends Activity implements EditGridView.Listene
 
     // ---------- screen ----------
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private android.graphics.drawable.GradientDrawable shape(int fill, int stroke, int radius) {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(fill);
-        g.setStroke(dp(1), stroke);
-        g.setCornerRadius(dp(radius));
-        return g;
-    }
-
-    private TextView text(String s, int sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        return t;
-    }
-
-    private TextView pill(int bg, int fg) {
-        TextView t = text("", 12, fg);
-        t.setBackground(shape(bg, bg, 20));
-        t.setPadding(dp(12), dp(5), dp(12), dp(5));
-        return t;
-    }
-
-    private Button button(String s) {
-        Button b = new Button(this);
-        b.setText(s);
-        b.setAllCaps(false);
-        b.setTextSize(13);
-        b.setMinHeight(dp(40));
-        b.setMinimumHeight(dp(40));
-        b.setMinWidth(dp(48));
-        b.setMinimumWidth(dp(48));
-        b.setPadding(dp(12), 0, dp(12), 0);
-        b.setSingleLine(true);
-        style(b, false);
-        return b;
-    }
-
-    private void style(Button b, boolean selected) {
-        b.setBackground(shape(selected ? AMBER_BG : CHIP, selected ? AMBER : BORDER, 8));
-        b.setTextColor(selected ? AMBER_TX : TEXT);
-    }
-
-    private void enable(Button b, boolean on) {
-        b.setEnabled(on);
-        b.setAlpha(on ? 1f : 0.4f);
-    }
+    private int dp(int v) { return Ui.dp(this, v); }
+    private android.graphics.drawable.GradientDrawable shape(int fill, int stroke, int radius) { return Ui.shape(this, fill, stroke, radius); }
+    private TextView text(String s, int sp, int color) { return Ui.text(this, s, sp, color); }
+    private TextView pill(int bg, int fg) { return Ui.pill(this, bg, fg); }
+    private Button button(String s) { return Ui.button(this, s); }
+    private void style(Button b, boolean selected) { Ui.style(b, selected); }
+    private void enable(Button b, boolean on) { Ui.enable(b, on); }
+    private LinearLayout card() { return Ui.card(this); }
 
     private LinearLayout row() {
         LinearLayout l = new LinearLayout(this);
         l.setGravity(Gravity.CENTER_VERTICAL);
-        return l;
-    }
-
-    private LinearLayout card() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(shape(PANEL, BORDER, 10));
-        l.setPadding(dp(12), dp(10), dp(12), dp(10));
         return l;
     }
 
@@ -241,68 +242,48 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         return p;
     }
 
+    /** Top bar, then three columns: the table list, the table itself, and the tools for the selected cells. */
     private View build() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
-        root.setPadding(dp(16), dp(8), dp(16), dp(8));
-
-        LinearLayout head = row();
-        Button back = button("‹ Back");
-        back.setOnClickListener(v -> finish());
-        head.addView(back);
-        TextView title = text("Edit tables", 20, TEXT);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        head.addView(title, lp(-2, -2, 12, 0));
-        tvFile = text("", 13, DIM);
-        tvFile.setSingleLine(true);
-        tvFile.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1);
-        fl.leftMargin = dp(12);
-        head.addView(tvFile, fl);
-        pillChanged = pill(AMBER_BG, AMBER_TX);
-        pillSum = pill(GREEN_BG, GREEN);
-        head.addView(pillChanged, lp(-2, -2, 8, 0));
-        head.addView(pillSum, lp(-2, -2, 8, 0));
-        bUndo = button("Undo");
-        bRedo = button("Redo");
-        bStock = button("Show stock");
-        b3d = button("3D");
-        b3d.setOnClickListener(v -> { view3d = !view3d; refresh(); });
-        Button open = button("Open…");
-        bExport = button("Export .bin");
-        bUndo.setOnClickListener(v -> { if (edit != null) { String l = edit.undo(); if (l != null) toast("Undid: " + l); changed(); } });
-        bRedo.setOnClickListener(v -> { if (edit != null) { String l = edit.redo(); if (l != null) toast("Redid: " + l); changed(); } });
-        bStock.setOnClickListener(v -> { showStock = !showStock; grid.setShowStock(showStock); style(bStock, showStock); });
-        open.setOnClickListener(v -> chooseFile());
-        bExport.setOnClickListener(v -> confirmExport());
-        head.addView(bUndo, lp(-2, -2, 8, 0));
-        head.addView(bRedo, lp(-2, -2, 6, 0));
-        head.addView(bStock, lp(-2, -2, 6, 0));
-        head.addView(b3d, lp(-2, -2, 6, 0));
-        head.addView(open, lp(-2, -2, 6, 0));
-        Button sim = button("Simulate");
-        sim.setOnClickListener(v -> { persist(); startActivity(new Intent(this, SimActivity.class)); });
-        head.addView(sim, lp(-2, -2, 6, 0));
-        head.addView(bExport, lp(-2, -2, 6, 0));
-        bExport.setBackground(shape(AMBER, AMBER, 8));
-        bExport.setTextColor(0xFF1A1206);
-        root.addView(head);
-
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        chipRow = row();
-        hs.addView(chipRow);
-        root.addView(hs, lp(-1, -2, 0, 8));
-        HorizontalScrollView hs2 = new HorizontalScrollView(this);
-        hs2.setHorizontalScrollBarEnabled(false);
-        subRow = row();
-        hs2.addView(subRow);
-        root.addView(hs2, lp(-1, -2, 0, 4));
+        root.setBackground(Ui.background());
+        root.setPadding(dp(16), dp(8), dp(16), dp(16));
+        shell = new Shell(this, Shell.TABLES);
+        root.addView(shell.view);
 
         LinearLayout mid = row();
         mid.setGravity(Gravity.TOP);
+        list = new TableList(this, groups, true, (g, m) -> { gi = g; mi = m; refresh(); });
+        mid.addView(list.view, new LinearLayout.LayoutParams(dp(196), -1));
+
+        // ----- middle: View/Edit and Grid/3D switches, then the table
+        LinearLayout center = new LinearLayout(this);
+        center.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = row();
+        LinearLayout modeBox = Ui.segBox(this);
+        Button bView = Ui.segButton(modeBox, "View");
+        Ui.seg(Ui.segButton(modeBox, "Edit"), true);
+        bView.setOnClickListener(v -> toView());
+        bar.addView(modeBox);
+        LinearLayout viewBox = Ui.segBox(this);
+        bGrid = Ui.segButton(viewBox, "Grid");
+        b3d = Ui.segButton(viewBox, "3D");
+        bGrid.setOnClickListener(v -> { view3d = false; refresh(); });
+        b3d.setOnClickListener(v -> { view3d = true; refresh(); });
+        bar.addView(viewBox, lp(-2, -2, 12, 0));
+        bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        Button open = button("Open");
+        bExport = button("Export .bin");
+        Ui.primary(bExport);
+        open.setOnClickListener(v -> chooseFile());
+        bExport.setOnClickListener(v -> confirmExport());
+        bar.addView(open);
+        bar.addView(bExport, lp(-2, -2, 8, 0));
+        center.addView(bar);
+
         FrameLayout stage = new FrameLayout(this);
+        stage.setBackground(shape(Ui.STAGE, BORDER, 16));
+        stage.setPadding(dp(4), dp(8), dp(12), dp(12));
         grid = new EditGridView(this);
         grid.setListener(this);
         stage.addView(grid, new FrameLayout.LayoutParams(-1, -1));
@@ -315,33 +296,44 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         scalarScroll = new ScrollView(this);
         scalarBox = new LinearLayout(this);
         scalarBox.setOrientation(LinearLayout.VERTICAL);
+        scalarBox.setPadding(dp(8), 0, 0, 0);
         scalarScroll.addView(scalarBox);
         scalarScroll.setVisibility(View.GONE);
         stage.addView(scalarScroll, new FrameLayout.LayoutParams(-1, -1));
         tvEmpty = text("Open a saved read or a .bin to start. Edits go to a copy; the file you open is never changed.", 14, DIM);
         tvEmpty.setGravity(Gravity.CENTER);
         stage.addView(tvEmpty, new FrameLayout.LayoutParams(-1, -1));
-        mid.addView(stage, new LinearLayout.LayoutParams(0, -1, 1));
+        LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-1, 0, 1);
+        stl.topMargin = dp(12);
+        center.addView(stage, stl);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1);
+        cl.leftMargin = dp(12);
+        mid.addView(center, cl);
 
+        // ----- right: the selection and its tools, warnings, the list of changes, then undo
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
         ScrollView sideScroll = new ScrollView(this);
+        sideScroll.setVerticalScrollBarEnabled(false);
         LinearLayout side = new LinearLayout(this);
         side.setOrientation(LinearLayout.VERTICAL);
         sideScroll.addView(side);
 
         selCard = card();
         tvSel = text("", 12, DIM);
-        tvBig = text("", 22, TEXT);
+        tvBig = Ui.title(this, "", 20);
         selCard.addView(tvSel);
         selCard.addView(tvBig, lp(-2, -2, 0, 4));
         LinearLayout r1 = row(), r2 = row();
         for (int i = 0; i < 4; i++) {
             final int k = i;
             bStep[i] = button("");
+            bStep[i].setPadding(0, 0, 0, 0);
             bStep[i].setOnClickListener(v -> apply(stepPercent ? CalEdit.Op.PERCENT : CalEdit.Op.ADD, stepAmt[k]));
             r1.addView(bStep[i], new LinearLayout.LayoutParams(0, -2, 1));
-            if (i > 0) ((LinearLayout.LayoutParams) bStep[i].getLayoutParams()).leftMargin = dp(6);
+            if (i > 0) ((LinearLayout.LayoutParams) bStep[i].getLayoutParams()).leftMargin = dp(8);
         }
-        bSet = button("Set value");
+        bSet = button("Set");
         bPct = button("± %");
         bSmooth = button("Smooth");
         bBack = button("Stock");
@@ -351,12 +343,12 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         bBack.setOnClickListener(v -> apply(CalEdit.Op.STOCK, 0));
         Button[] second = {bSet, bPct, bSmooth, bBack};
         for (int i = 0; i < 4; i++) {
-            second[i].setPadding(dp(4), 0, dp(4), 0);
-            r2.addView(second[i], new LinearLayout.LayoutParams(0, -2, i == 0 ? 1.3f : i == 1 ? 0.8f : 1));
-            if (i > 0) ((LinearLayout.LayoutParams) second[i].getLayoutParams()).leftMargin = dp(6);
+            second[i].setPadding(0, 0, 0, 0);
+            r2.addView(second[i], new LinearLayout.LayoutParams(0, -2, 1));
+            if (i > 0) ((LinearLayout.LayoutParams) second[i].getLayoutParams()).leftMargin = dp(8);
         }
-        selCard.addView(r1, lp(-1, -2, 0, 8));
-        selCard.addView(r2, lp(-1, -2, 0, 6));
+        selCard.addView(r1, lp(-1, -2, 0, 12));
+        selCard.addView(r2, lp(-1, -2, 0, 8));
         side.addView(selCard);
 
         flagBox = new LinearLayout(this);
@@ -364,59 +356,65 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         side.addView(flagBox, lp(-1, -2, 0, 0));
 
         LinearLayout cc = card();
-        cc.addView(text("Changes (tap to jump)", 12, DIM));
+        LinearLayout ch = row();
+        ch.addView(Ui.title(this, "Changes", 14), new LinearLayout.LayoutParams(0, -2, 1));
+        pillChanged = pill(Ui.CHIP, Ui.AXIS);
+        ch.addView(pillChanged);
+        cc.addView(ch);
+        pillSum = pill(GREEN_BG, GREEN);
+        cc.addView(pillSum, lp(-2, -2, 0, 8));
         changeBox = new LinearLayout(this);
         changeBox.setOrientation(LinearLayout.VERTICAL);
         cc.addView(changeBox);
-        side.addView(cc, lp(-1, -2, 0, 8));
+        side.addView(cc, lp(-1, -2, 0, 12));
+        right.addView(sideScroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(360), -1);
+        LinearLayout undo = row();
+        bUndo = button("Undo");
+        bRedo = button("Redo");
+        bStock = button("Show stock");
+        bUndo.setPadding(0, 0, 0, 0);
+        bRedo.setPadding(0, 0, 0, 0);
+        bStock.setPadding(0, 0, 0, 0);
+        bUndo.setOnClickListener(v -> { if (edit != null) { String l = edit.undo(); if (l != null) toast("Undid: " + l); changed(); } });
+        bRedo.setOnClickListener(v -> { if (edit != null) { String l = edit.redo(); if (l != null) toast("Redid: " + l); changed(); } });
+        bStock.setOnClickListener(v -> { showStock = !showStock; grid.setShowStock(showStock); style(bStock, showStock); });
+        undo.addView(bUndo, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(0, -2, 1);
+        ul.leftMargin = dp(8);
+        undo.addView(bRedo, ul);
+        ul = new LinearLayout.LayoutParams(0, -2, 1.4f);
+        ul.leftMargin = dp(8);
+        undo.addView(bStock, ul);
+        right.addView(undo, lp(-1, -2, 0, 12));
+
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(304), -1);
         sl.leftMargin = dp(12);
-        mid.addView(sideScroll, sl);
-        root.addView(mid, lp(-1, 0, 0, 6));
-        ((LinearLayout.LayoutParams) mid.getLayoutParams()).weight = 1;
+        mid.addView(right, sl);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, 0, 1);
+        ml.topMargin = dp(12);
+        root.addView(mid, ml);
         Fit.apply(root);
         return root;
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
-    // ---------- chips ----------
+    // ---------- table list ----------
 
     private boolean onScalars() { return gi >= groups.size(); }
 
     private void renderChips() {
-        chipRow.removeAllViews();
-        for (int i = 0; i <= groups.size(); i++) {
-            final int g = i;
-            boolean dot = false;
-            String label;
-            if (i < groups.size()) {
-                TableGroups.Group grp = groups.get(i);
-                label = grp.label + (grp.members.get(0).uncertain() && grp.members.size() == 1 ? " ?" : "");
-                if (edit != null) for (CalDef.TableDef t : grp.members) dot |= edit.tableChanged(t);
-            } else {
-                label = "Scalars";
-                if (edit != null) for (CalEdit.Change c : edit.changes()) dot |= c.scalar != null;
+        list.render(gi, mi, edit == null ? null : new TableList.Marks() {
+            @Override public boolean changed(CalDef.TableDef t) { return edit.tableChanged(t); }
+            @Override public boolean scalarsChanged() {
+                for (CalEdit.Change c : edit.changes()) if (c.scalar != null) return true;
+                return false;
             }
-            Button c = button(label + (dot ? "  •" : ""));
-            style(c, i == gi);
-            c.setOnClickListener(v -> { gi = g; mi = 0; refresh(); });
-            chipRow.addView(c, lp(-2, -2, i == 0 ? 0 : 6, 0));
-        }
-        subRow.removeAllViews();
-        boolean sub = !onScalars() && groups.get(gi).members.size() > 1;
-        ((View) subRow.getParent()).setVisibility(sub ? View.VISIBLE : View.GONE);
-        if (!sub) return;
-        TableGroups.Group grp = groups.get(gi);
-        for (int m = 0; m < grp.members.size(); m++) {
-            final int mm = m;
-            CalDef.TableDef t = grp.members.get(m);
-            Button c = button(t.cleanName() + (t.uncertain() ? " ?" : "") + (edit != null && edit.tableChanged(t) ? "  •" : ""));
-            c.setTextSize(12);
-            style(c, m == mi);
-            c.setOnClickListener(v -> { mi = mm; refresh(); });
-            subRow.addView(c, lp(-2, -2, m == 0 ? 0 : 6, 0));
+        });
+        if (!onScalars()) {
+            Work.gi = syncG = gi;
+            Work.mi = syncM = mi;
         }
     }
 
@@ -435,7 +433,9 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         boolean table = has && !onScalars();
         grid.setVisibility(table && !view3d ? View.VISIBLE : View.GONE);
         gl.view().setVisibility(table && view3d ? View.VISIBLE : View.GONE);
-        style(b3d, view3d);
+        Ui.seg(bGrid, !view3d);
+        Ui.seg(b3d, view3d);
+        enable(bGrid, table);
         enable(b3d, table);
         scalarScroll.setVisibility(has && onScalars() ? View.VISIBLE : View.GONE);
         selCard.setVisibility(onScalars() ? View.GONE : View.VISIBLE);
@@ -451,7 +451,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
             baseT = null;
         }
         if (has && onScalars()) renderScalars();
-        tvFile.setText(has ? "working copy of " + baseName : "no file open");
+        shell.file(has ? "working copy of " + baseName : "no file open");
         enable(bUndo, has && edit.canUndo());
         enable(bRedo, has && edit.canRedo());
         enable(bStock, has && !onScalars() && !view3d);
@@ -463,6 +463,9 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         pillChanged.setVisibility(has ? View.VISIBLE : View.GONE);
         pillSum.setText(n == 0 ? "Checksum OK" : "Checksum fixed on export");
         pillSum.setVisibility(has ? View.VISIBLE : View.GONE);
+        Work.changed = has ? n : -1;
+        Work.tableName = !has ? "" : onScalars() ? "Scalars" : groups.get(gi).members.get(mi).cleanName();
+        shell.refresh();
         renderSelection();
         renderFlags();
         renderChanges(changes);
@@ -528,8 +531,8 @@ public final class EditActivity extends Activity implements EditGridView.Listene
             bStep[i].setText(stepPercent ? String.format(Locale.US, "%+.0f%%", a[i]) : String.format(Locale.US, "%+." + dec + "f", a[i]));
         }
         if (!any) {
-            tvSel.setText("Tap a cell or drag across cells. Tap a row or column heading for all of it.");
-            tvBig.setText(curT.name());
+            tvSel.setText(curT.name() + "\nTap a cell or drag across cells. Tap a row or column heading for all of it.");
+            tvBig.setText("Nothing selected");
             return;
         }
         double rLo = Double.MAX_VALUE, rHi = -Double.MAX_VALUE, cLo = Double.MAX_VALUE, cHi = -Double.MAX_VALUE,
@@ -585,7 +588,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         changeBox.removeAllViews();
         if (edit == null) return;
         if (changes.isEmpty()) {
-            changeBox.addView(text("Nothing changed yet. This matches " + baseName + ".", 12, DIM), lp(-1, -2, 0, 6));
+            changeBox.addView(text("Nothing changed yet. This matches " + baseName + ".", 12, DIM), lp(-1, -2, 0, 8));
             return;
         }
         for (final CalEdit.Change c : changes) {
@@ -599,8 +602,8 @@ public final class EditActivity extends Activity implements EditGridView.Listene
                 if (c.table != null) edit.revertTable(c.table); else edit.revertScalar(c.scalar);
                 changed();
             });
-            r.addView(rev, lp(-2, -2, 6, 0));
-            changeBox.addView(r, lp(-1, -2, 0, 6));
+            r.addView(rev, lp(-2, -2, 8, 0));
+            changeBox.addView(r, lp(-1, -2, 0, 8));
         }
         CalEdit.Export x = null;
         try { x = edit.export(baseName); } catch (RuntimeException ignored) { }
@@ -636,7 +639,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
             LinearLayout c = card();
             LinearLayout r = row();
             boolean diff = now.raw != was.raw;
-            TextView name = text(s.cleanName() + (s.uncertain() ? " ?" : ""), 14, TEXT);
+            TextView name = text(s.cleanName() + (s.uncertain() ? "  (unsure)" : ""), 14, TEXT);
             TextView val = text(now.valueText() + (diff ? "   (stock " + was.valueText() + ")" : ""), 14, diff ? AMBER_TX : DIM);
             r.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
             r.addView(val, lp(-2, -2, 8, 0));
@@ -650,14 +653,14 @@ public final class EditActivity extends Activity implements EditGridView.Listene
             }));
             stock.setOnClickListener(v -> { if (edit.revertScalar(s)) changed(); });
             enable(stock, diff);
-            r.addView(set, lp(-2, -2, 10, 0));
-            r.addView(pct, lp(-2, -2, 6, 0));
-            r.addView(stock, lp(-2, -2, 6, 0));
+            r.addView(set, lp(-2, -2, 12, 0));
+            r.addView(pct, lp(-2, -2, 8, 0));
+            r.addView(stock, lp(-2, -2, 8, 0));
             c.addView(r);
             if (s.id.equals("speedK")) c.addView(text("Indicated speed follows this number: +3% here reads 3% faster.", 12, DIM));
             scalarBox.addView(c, lp(-1, -2, 0, 8));
         }
-        scalarBox.addView(text("? = not confirmed in the definition yet", 12, DIM), lp(-2, -2, 4, 8));
+        scalarBox.addView(text("unsure = not confirmed in the definition yet", 12, DIM), lp(-2, -2, 4, 8));
     }
 
     private interface NumberUse { void use(double x); }

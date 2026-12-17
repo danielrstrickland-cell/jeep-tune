@@ -15,7 +15,6 @@ import com.strickland.jeeptune.core.Units;
 
 /** Native line chart: one rpm row of a table (value against MAP), or a curve. The compare table is a dashed grey line. */
 final class SliceView extends View {
-    private static final int BG = 0xFF0E1217, FG = 0xFFC9D3DD, AMBER = 0xFFBA7517, GRID = 0xFF26303B;
 
     private final float dp;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), tp = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -75,13 +74,13 @@ final class SliceView extends View {
 
     @Override
     protected void onDraw(Canvas cv) {
-        cv.drawColor(BG);
+        cv.drawColor(Ui.STAGE);
         if (t == null || !t.ok()) return;
         int r = rowIdx();
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1);
-        p.setColor(GRID);
-        tp.setColor(FG);
+        p.setColor(Ui.BORDER);
+        tp.setColor(Ui.AXIS);
         tp.setTextAlign(Paint.Align.RIGHT);
         for (int i = 0; i <= 4; i++) {
             double y = ymin + (ymax - ymin) * i / 4;
@@ -96,24 +95,24 @@ final class SliceView extends View {
             cv.drawLine(xx, top(), xx, bottom(), p);
             cv.drawText(CellInfo.num(t.colAxis[c], t.colDec), xx, bottom() + 16 * dp, tp);
         }
-        tp.setColor(0xFFA3AFBC);
+        tp.setColor(Ui.DIM);
         cv.drawText(t.colUnit, (left() + right()) / 2, getHeight() - 8 * dp, tp);
         tp.setTextAlign(Paint.Align.LEFT);
         cv.drawText(t.unit + (t.curve || !t.rowKnown ? "" : "   @ " + CellInfo.num(t.rowAxis[r], t.rowDec) + " " + t.rowUnit), left(), top() - 8 * dp, tp);
         if (ref != null) {
-            p.setColor(0xFF7F9BB5);
+            p.setColor(Ui.DIM);
             p.setStrokeWidth(2 * dp);
             p.setPathEffect(new DashPathEffect(new float[]{10 * dp, 6 * dp}, 0));
             line(cv, ref, r);
             p.setPathEffect(null);
         }
-        p.setColor(AMBER);
+        p.setColor(Ui.ACC);
         p.setStrokeWidth(3 * dp);
         line(cv, t, r);
         p.setStyle(Paint.Style.FILL);
         for (int c = 0; c < t.cols; c++) {
             boolean changed = ref != null && ref.raw[r][c] != t.raw[r][c];
-            p.setColor(c == hov || c == sel ? 0xFFFFFFFF : changed ? (t.val[r][c] > ref.val[r][c] ? 0xFFE8590C : 0xFF2F8FE0) : AMBER);
+            p.setColor(c == hov || c == sel ? Ui.TEXT : changed ? (t.val[r][c] > ref.val[r][c] ? Ui.RAISED : Ui.LOWERED) : Ui.ACC);
             cv.drawCircle(sx(t.colAxis[c]), sy(t.val[r][c]), (c == hov || c == sel ? 6 : 4) * dp, p);
         }
     }

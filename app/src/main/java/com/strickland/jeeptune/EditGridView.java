@@ -22,7 +22,6 @@ import java.util.List;
 final class EditGridView extends View {
     interface Listener { void onSelection(); }
 
-    private static final int BG = 0xFF0E1217, FG = 0xFFC9D3DD;
     private final float dp;
     private final Paint fill = new Paint(), txt = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Listener listener;
@@ -104,7 +103,7 @@ final class EditGridView extends View {
 
     @Override
     protected void onDraw(Canvas cv) {
-        cv.drawColor(BG);
+        cv.drawColor(Ui.STAGE);
         if (!ready()) return;
         CalTable s = shown();
         float cw = cw(), ch = ch(), left = lm(), top = tm();
@@ -116,19 +115,20 @@ final class EditGridView extends View {
             for (int c = 0; c < t.cols; c++) {
                 float x = left + c * cw, y = top + r * ch;
                 double f = span <= 0 ? 0.5 : (s.val[r][c] - lo) / span;
-                fill.setColor(Ramp.argb(f));
-                cv.drawRect(x + gap, y + gap, x + cw - gap, y + ch - gap, fill);
-                txt.setColor(f > 0.62 ? 0xFFFFFFFF : 0xFF1A1206);
+                int col = Ramp.argb(f);
+                fill.setColor(col);
+                cv.drawRoundRect(x + gap, y + gap, x + cw - gap, y + ch - gap, 5 * dp, 5 * dp, fill);
+                txt.setColor(Ui.on(col));
                 cv.drawText(Units.format(s.val[r][c], s.unit, s.dec), x + cw / 2, y + ch / 2 + txt.getTextSize() * 0.35f, txt);
                 if (base != null && base.raw[r][c] != t.raw[r][c]) {
                     line.setStrokeWidth(3 * dp);
-                    line.setColor(0xFF000000 | (t.raw[r][c] > base.raw[r][c] ? Ramp.WARM : Ramp.COOL));
-                    cv.drawRect(x + 2.5f * dp, y + 2.5f * dp, x + cw - 2.5f * dp, y + ch - 2.5f * dp, line);
+                    line.setColor(t.raw[r][c] > base.raw[r][c] ? Ui.RAISED : Ui.LOWERED);
+                    cv.drawRoundRect(x + 2.5f * dp, y + 2.5f * dp, x + cw - 2.5f * dp, y + ch - 2.5f * dp, 4 * dp, 4 * dp, line);
                 }
             }
         }
         line.setStrokeWidth(2 * dp);
-        line.setColor(0xFFFFFFFF);
+        line.setColor(Ui.TEXT);
         for (int r = 0; r < t.rows; r++) for (int c = 0; c < t.cols; c++) {
             if (!sel[r][c]) continue;
             float x = left + c * cw, y = top + r * ch;
@@ -137,7 +137,7 @@ final class EditGridView extends View {
             if (c == 0 || !sel[r][c - 1]) cv.drawLine(x, y, x, y + ch, line);
             if (c == t.cols - 1 || !sel[r][c + 1]) cv.drawLine(x + cw, y, x + cw, y + ch, line);
         }
-        txt.setColor(FG);
+        txt.setColor(Ui.AXIS);
         txt.setTextSize(12 * dp);
         for (int c = 0; c < t.cols; c++) cv.drawText(CellInfo.num(t.colAxis[c], t.colDec), left + (c + 0.5f) * cw, top - 8 * dp, txt);
         txt.setTextAlign(Paint.Align.RIGHT);
@@ -145,10 +145,10 @@ final class EditGridView extends View {
         else cv.drawText(t.unit, left - 8 * dp, top + 0.5f * ch + 4 * dp, txt);
         txt.setTextAlign(Paint.Align.LEFT);
         txt.setTextSize(11 * dp);
-        txt.setColor(0xFFA3AFBC);
+        txt.setColor(Ui.DIM);
         cv.drawText(t.curve ? t.colUnit : t.rowUnit + " \\ " + t.colUnit, 4 * dp, top - 8 * dp, txt);
         if (showStock && base != null) {
-            txt.setColor(0xFFF7C67A);
+            txt.setColor(Ui.WARN_TX);
             cv.drawText("Showing stock values", left + 4 * dp, top + t.rows * ch + 16 * dp, txt);
         }
     }

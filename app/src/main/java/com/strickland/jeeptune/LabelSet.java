@@ -36,7 +36,7 @@ final class LabelSet {
         float size = 12 * density;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTextSize(size);
-        p.setColor(0xFFFFFFFF);
+        p.setColor(Ui.TEXT);
         double xl = m.x[0], zf = m.z[0], zb = m.z[m.rows - 1];
         for (int c = 0; c < m.cols; c++)
             s.add(CellInfo.num(t.colAxis[c], t.colDec), m.x[c], 0, zf, CENTER, 0, -14 * density);
