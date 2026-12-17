@@ -1,0 +1,545 @@
+using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
+using System.Text;
+using JeepFlasher.Core;
+
+namespace JeepFlasher.App;
+
+/// <summary>The whole program: a Windows 2000/XP style wizard. Connect, identify, read, verify. Writing is not in this version.</summary>
+public sealed class WizardForm : Form
+{
+    private const int W = 560, H = 400, HeaderH = 58, FooterH = 46, SideW = 164;
+
+    private readonly Panel _header = new(), _side = new(), _body = new();
+    private readonly Label _title = new(), _subtitle = new();
+    private readonly Button _back = new(), _next = new(), _cancel = new();
+    private readonly List<Page> _pages = new();
+    private int _page;
+
+    // state
+    private NativePassThru? _native;
+    private SciChannel? _sci;
+    private Pcm? _pcm;
+    private string _part = "";
+    private byte[]? _image;
+    private string _imagePath = "";
+    private bool _secondReadMatches, _secondPending;
+    private CancellationTokenSource? _stop;
+    private bool _busy;
+    private readonly StringBuilder _log = new();
+
+    // controls that pages share
+    private readonly ListBox _drivers = new();
+    private readonly ComboBox _pins = new();
+    private readonly Label _linkStatus = new();
+    private readonly TextBox _linkLog = new();
+    private readonly Button _saveLog = new(), _retest = new();
+    private readonly Label _readFile = new(), _readStatus = new();
+    private readonly ProgressBar _bar = new();
+    private readonly Button _startStop = new();
+    private readonly TextBox _verify = new();
+    private readonly Button _compare = new(), _readAgain = new();
+
+    private sealed record Page(string Title, string Subtitle, Panel Panel, bool Welcome = false);
+
+    public int PageCount => _pages.Count;
+
+    public WizardForm()
+    {
+        Text = "Jeep Flasher";
+        Font = new Font("Tahoma", 8.25f);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        MinimizeBox = true;
+        StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = new Size(W, H);
+        BackColor = SystemColors.Control;
+
+        _header.SetBounds(0, 0, W, HeaderH);
+        _header.BackColor = SystemColors.Window;
+        _title.SetBounds(20, 10, W - 40, 16);
+        _title.Font = new Font(Font, FontStyle.Bold);
+        _subtitle.SetBounds(40, 28, W - 60, 26);
+        _header.Controls.Add(_title);
+        _header.Controls.Add(_subtitle);
+        _header.Paint += (_, e) => Etch(e.Graphics, 0, _header.Height - 2, _header.Width);
+
+        _side.SetBounds(0, 0, SideW, H - FooterH);
+        _side.Paint += PaintSide;
+
+        _body.SetBounds(0, HeaderH, W, H - HeaderH - FooterH);
+
+        var footer = new Panel();
+        footer.SetBounds(0, H - FooterH, W, FooterH);
+        footer.Paint += (_, e) => Etch(e.Graphics, 0, 0, footer.Width);
+        Btn(_back, "< &Back", W - 257, 12, (_, _) => Go(-1));
+        Btn(_next, "&Next >", W - 182, 12, (_, _) => Go(+1));
+        Btn(_cancel, "Cancel", W - 95, 12, (_, _) => Close());
+        footer.Controls.AddRange(new Control[] { _back, _next, _cancel });
+        AcceptButton = _next;
+        CancelButton = _cancel;
+
+        Controls.AddRange(new Control[] { _header, _side, _body, footer });
+        BuildPages();
+        AutoScaleDimensions = new SizeF(96f, 96f);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ShowPage(0);
+        FormClosing += OnClosing;
+    }
+
+    // ---------- look
+
+    private static void Etch(Graphics g, int x, int y, int w)
+    {
+        g.DrawLine(SystemPens.ControlDark, x, y, x + w, y);
+        g.DrawLine(SystemPens.ControlLightLight, x, y + 1, x + w, y + 1);
+    }
+
+    private void PaintSide(object? sender, PaintEventArgs e)
+    {
+        Rectangle r = _side.ClientRectangle;
+        using var b = new LinearGradientBrush(r, Color.FromArgb(0, 0, 128), Color.FromArgb(16, 132, 208), 90f);
+        e.Graphics.FillRectangle(b, r);
+        using var big = new Font("Tahoma", 16f, FontStyle.Bold);
+        float k = DeviceDpi / 96f;
+        e.Graphics.DrawString("Jeep\nFlasher", big, Brushes.White, 14 * k, 18 * k);
+        e.Graphics.DrawString("JTEC engine computer\nread and verify", Font, Brushes.White, 16 * k, 84 * k);
+        e.Graphics.DrawString("Read-only version", Font, Brushes.White, 16 * k, r.Height - 28 * k);
+    }
+
+    private static void Btn(Button b, string text, int x, int y, EventHandler click)
+    {
+        b.Text = text;
+        b.SetBounds(x, y, 75, 23);
+        b.FlatStyle = FlatStyle.System;
+        b.Click += click;
+    }
+
+    private static Label Para(Panel p, string text, int x, int y, int w, int h)
+    {
+        var l = new Label { Text = text };
+        l.SetBounds(x, y, w, h);
+        p.Controls.Add(l);
+        return l;
+    }
+
+    // ---------- pages
+
+    private Panel NewPanel(bool welcome = false)
+    {
+        var p = new Panel { Visible = false };
+        if (welcome) { p.SetBounds(SideW, 0, W - SideW, H - FooterH); p.BackColor = SystemColors.Window; }
+        else p.SetBounds(0, 0, W, H - HeaderH - FooterH);
+        return p;
+    }
+
+    private void BuildPages()
+    {
+        // 1 welcome
+        Panel p = NewPanel(true);
+        var hello = Para(p, "Welcome to the Jeep Flasher Wizard", 16, 16, 360, 44);
+        hello.Font = new Font("Verdana", 12f, FontStyle.Bold);
+        Para(p, "This wizard reads the whole memory of the Jeep's engine computer through the Mongoose cable, "
+                + "saves it as a file, and checks it against your stock backup.", 16, 70, 360, 44);
+        Para(p, "Before you continue:\n\n"
+                + "  \u2022  Install the Mongoose driver from Drew Technologies.\n"
+                + "  \u2022  Plug the cable into the laptop and the Jeep.\n"
+                + "  \u2022  Key ON, engine OFF. Laptop on its charger.\n"
+                + "  \u2022  A battery charger on the Jeep is a good idea: the read takes a while.", 16, 122, 360, 100);
+        Para(p, "This version only reads. It cannot change anything in the engine computer.", 16, 232, 360, 30);
+        Para(p, "To continue, click Next.", 16, 320, 360, 16);
+        _pages.Add(new Page("", "", p, true));
+        Controls.Add(p);
+
+        // 2 cable
+        p = NewPanel();
+        Para(p, "Cables installed on this computer:", 40, 14, 400, 16);
+        _drivers.SetBounds(40, 34, 480, 108);
+        _drivers.IntegralHeight = false;
+        p.Controls.Add(_drivers);
+        Para(p, "Connector pins:", 40, 160, 100, 16);
+        _pins.SetBounds(140, 156, 380, 21);
+        _pins.DropDownStyle = ComboBoxStyle.DropDownList;
+        _pins.Items.Add("SCI A engine (pins 6 and 7) - the usual one for this Jeep");
+        _pins.Items.Add("SCI B engine (pins 12 and 7)");
+        _pins.SelectedIndex = 0;
+        p.Controls.Add(_pins);
+        Para(p, "Leave the pins on SCI A unless a link test fails and you are told to try B.\n\n"
+                + "No cable in the list? Install the Mongoose driver, then click Back and Next.", 40, 190, 480, 60);
+        AddBody(p, "Choose the Cable", "Pick the Mongoose from the list of installed cable drivers.");
+
+        // 3 link
+        p = NewPanel();
+        _linkStatus.SetBounds(40, 12, 480, 64);
+        p.Controls.Add(_linkStatus);
+        _linkLog.SetBounds(40, 80, 480, 164);
+        _linkLog.Multiline = true;
+        _linkLog.ReadOnly = true;
+        _linkLog.ScrollBars = ScrollBars.Vertical;
+        _linkLog.Font = new Font("Courier New", 8.25f);
+        _linkLog.BackColor = SystemColors.Window;
+        p.Controls.Add(_linkLog);
+        Btn(_retest, "&Test again", 40, 254, (_, _) => StartLinkTest());
+        Btn(_saveLog, "&Save log...", 122, 254, (_, _) => SaveLog());
+        p.Controls.AddRange(new Control[] { _retest, _saveLog });
+        AddBody(p, "Connect and Identify", "The wizard opens the cable and asks the engine computer for its part number.");
+
+        // 4 read
+        p = NewPanel();
+        Para(p, "The read is saved to:", 40, 14, 480, 16);
+        _readFile.SetBounds(40, 32, 480, 30);
+        p.Controls.Add(_readFile);
+        _bar.SetBounds(40, 74, 480, 20);
+        _bar.Maximum = Pcm.FlashSize;
+        _bar.Style = ProgressBarStyle.Blocks;
+        p.Controls.Add(_bar);
+        _readStatus.SetBounds(40, 102, 480, 48);
+        p.Controls.Add(_readStatus);
+        Btn(_startStop, "&Start", 40, 156, (_, _) => StartOrStopRead(_secondPending));
+        p.Controls.Add(_startStop);
+        Para(p, "You can stop at any time. The wizard keeps what it has and picks up there next time, "
+                + "even after the laptop was closed or the cable came out.\n\n"
+                + "Keep the key ON and do not start the engine while it reads.", 40, 196, 480, 70);
+        AddBody(p, "Read the Engine Computer", "All 256 KB are read one byte at a time. Expect roughly one to two hours.");
+
+        // 5 verify
+        p = NewPanel();
+        _verify.SetBounds(40, 12, 480, 232);
+        _verify.Multiline = true;
+        _verify.ReadOnly = true;
+        _verify.ScrollBars = ScrollBars.Vertical;
+        _verify.BackColor = SystemColors.Window;
+        p.Controls.Add(_verify);
+        Btn(_compare, "&Compare with a file...", 40, 254, (_, _) => CompareWithFile());
+        _compare.Width = 140;
+        Btn(_readAgain, "&Read again to confirm", 188, 254, (_, _) => { _secondPending = true; ShowPage(3); StartOrStopRead(true); });
+        _readAgain.Width = 140;
+        p.Controls.AddRange(new Control[] { _compare, _readAgain });
+        AddBody(p, "Verify the Read", "The file is checked against your stock backup and the computer's own checksum.");
+
+        // 6 write (locked)
+        p = NewPanel();
+        Para(p, "Writing to the engine computer is not part of this version.", 40, 16, 480, 16).Font = new Font(Font, FontStyle.Bold);
+        Para(p, "Nothing in this program can erase or change the engine computer. It has no command for it.\n\n"
+                + "When writing is added it will need, every time:\n\n"
+                + "  \u2022  a verified backup of the computer that is plugged in,\n"
+                + "  \u2022  a file that passes the checksum,\n"
+                + "  \u2022  healthy battery voltage,\n"
+                + "  \u2022  and your typed go-ahead.\n\n"
+                + "The first write is planned for the spare computer, using the stock file.", 40, 44, 480, 170);
+        Para(p, "Click Finish to close the wizard.", 40, 250, 480, 16);
+        AddBody(p, "Write (Locked)", "Not available. This version only reads and verifies.");
+    }
+
+    private void AddBody(Panel p, string title, string subtitle)
+    {
+        _pages.Add(new Page(title, subtitle, p));
+        _body.Controls.Add(p);
+    }
+
+    private void ShowPage(int i)
+    {
+        _page = i;
+        Page pg = _pages[i];
+        foreach (Page other in _pages) other.Panel.Visible = other == pg;
+        _header.Visible = _body.Visible = !pg.Welcome;
+        _side.Visible = pg.Welcome;
+        _title.Text = pg.Title;
+        _subtitle.Text = pg.Subtitle;
+        _next.Text = i == _pages.Count - 1 ? "Finish" : "&Next >";
+        UpdateButtons();
+    }
+
+    /// <summary>For the CI pictures only: shows a page without running its work.</summary>
+    public void ShowPageForPicture(int i)
+    {
+        ShowPage(i);
+        if (i == 1) { _drivers.Items.Clear(); _drivers.Items.Add("(installed cable drivers are listed here)"); }
+        _next.Enabled = true;
+    }
+
+    private void UpdateButtons()
+    {
+        _back.Enabled = _page > 0 && !_busy;
+        bool canNext = _page switch
+        {
+            1 => _drivers.SelectedItem is Driver,
+            2 => _pcm?.Shape != null,
+            3 => _image != null,
+            _ => true,
+        };
+        _next.Enabled = canNext && !_busy;
+        _retest.Enabled = !_busy;
+        _compare.Enabled = _readAgain.Enabled = !_busy && _image != null;
+    }
+
+    private void Go(int dir)
+    {
+        if (_busy) return;
+        int to = _page + dir;
+        if (to >= _pages.Count) { Close(); return; }
+        if (to < 0) return;
+        ShowPage(to);
+        if (dir > 0 && to == 1) ListDrivers();
+        if (dir > 0 && to == 2) StartLinkTest();
+        if (dir > 0 && to == 3) PrepareRead();
+        if (dir > 0 && to == 4) ShowVerify(null);
+    }
+
+    // ---------- cable list
+
+    private void ListDrivers()
+    {
+        _drivers.Items.Clear();
+        List<Driver> found;
+        try { found = Driver.Installed(); }
+        catch (Exception e) { found = new(); Log("driver list: " + e.Message); }
+        foreach (Driver d in found) _drivers.Items.Add(d);
+        if (found.Count == 0) _drivers.Items.Add("(no J2534 cable driver is installed)");
+        int pick = found.FindIndex(d => d.Name.Contains("Mongoose", StringComparison.OrdinalIgnoreCase));
+        if (pick < 0 && found.Count == 1) pick = 0;
+        _drivers.SelectedIndexChanged -= DriverPicked;
+        _drivers.SelectedIndexChanged += DriverPicked;
+        if (pick >= 0) _drivers.SelectedIndex = pick;
+        UpdateButtons();
+    }
+
+    private void DriverPicked(object? s, EventArgs e) => UpdateButtons();
+
+    // ---------- link test
+
+    private void Log(string line)
+    {
+        string stamped = DateTime.Now.ToString("HH:mm:ss.fff") + "  " + line;
+        lock (_log) _log.AppendLine(stamped);
+        if (IsHandleCreated) BeginInvoke(() => { if (_linkLog.TextLength < 60000) _linkLog.AppendText(stamped + "\r\n"); });
+    }
+
+    private void CloseCable()
+    {
+        _pcm = null;
+        _sci?.Dispose();
+        _sci = null;
+        _native?.Dispose();
+        _native = null;
+    }
+
+    private void StartLinkTest()
+    {
+        if (_busy || _drivers.SelectedItem is not Driver driver) return;
+        _busy = true;
+        _linkLog.Clear();
+        _linkStatus.Text = "Opening the cable and asking the engine computer for its part number...";
+        UpdateButtons();
+        uint protocol = _pins.SelectedIndex == 1 ? J2534.SCI_B_ENGINE : J2534.SCI_A_ENGINE;
+        Task.Run(() =>
+        {
+            string status;
+            try
+            {
+                CloseCable();
+                Log($"driver: {driver.Name} ({driver.Dll})");
+                if (!driver.DllExists) throw new LinkException("The driver file is missing: " + driver.Dll);
+                _native = new NativePassThru(driver.Dll);
+                _sci = new SciChannel(_native, protocol) { Trace = Log };
+                _sci.Open();
+                double volts = _sci.BatteryVolts();
+                Log($"battery {volts:0.0} V");
+                var pcm = new Pcm(_sci);
+                byte[] part = pcm.LinkTest();
+                _part = ImageCheck.PartText(part, out bool bcd);
+                _pcm = pcm;
+                status = $"Connected.  Cable: {_sci.CableVersion}\n"
+                         + $"Engine computer part number: {_part}{(bcd ? "" : "  (not a normal part number)")}"
+                         + (_part == ImageCheck.StockPart ? "  - matches your 5.9 computer." : "  - this is NOT 56041519 (spare computer?).") + "\n"
+                         + $"Battery: {volts:0.0} V{(volts < 11.5 ? "  - LOW, put a charger on before a long read." : "")}\n"
+                         + "Click Next to go to the read.";
+            }
+            catch (Exception e) when (e is LinkException or PassThruException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+            {
+                Log("FAILED: " + e.Message);
+                CloseCable();
+                status = "Could not connect.\n" + e.Message + "\nFix it and click Test again, or save the log and send it in.";
+            }
+            BeginInvoke(() =>
+            {
+                // A fresh connection may be a different computer: an earlier read no longer counts.
+                _image = null;
+                _secondReadMatches = _secondPending = false;
+                _startStop.Enabled = true;
+                _busy = false;
+                _linkStatus.Text = status;
+                UpdateButtons();
+            });
+        });
+    }
+
+    private void SaveLog()
+    {
+        using var dlg = new SaveFileDialog { Filter = "Text file|*.txt", FileName = $"jeepflasher-log-{DateTime.Now:yyyyMMdd-HHmmss}.txt" };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        lock (_log) File.WriteAllText(dlg.FileName, _log.ToString());
+    }
+
+    // ---------- read
+
+    private static string Folder()
+    {
+        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "JeepFlasher");
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    /// <summary>An unfinished read for this part number if there is one, else a new name that does not exist yet.</summary>
+    private string PickPath(string suffix)
+    {
+        string dir = Folder(), stem = $"pcm-{_part}-{suffix}";
+        string? part = Directory.GetFiles(dir, stem + "*.bin.part").OrderBy(f => f).FirstOrDefault();
+        if (part != null) return part[..^5];
+        for (int n = 1; ; n++)
+        {
+            string path = Path.Combine(dir, n == 1 ? stem + ".bin" : $"{stem}-{n}.bin");
+            if (!File.Exists(path)) return path;
+        }
+    }
+
+    private void PrepareRead()
+    {
+        if (_image != null) return;
+        _imagePath = PickPath("read");
+        _readFile.Text = _imagePath;
+        int saved = _pcm == null ? 0 : new ReadJob(_pcm, _imagePath).Saved();
+        _bar.Value = saved;
+        _readStatus.Text = saved > 0
+            ? $"An earlier read stopped at {saved * 100 / Pcm.FlashSize}%. Click Start to continue it."
+            : "Click Start to begin.";
+        _startStop.Text = "&Start";
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern uint SetThreadExecutionState(uint flags);
+    private const uint ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 1;
+
+    private void StartOrStopRead(bool second)
+    {
+        if (_busy) { _stop?.Cancel(); return; }
+        if (_pcm == null) return;
+        Pcm pcm = _pcm;
+        string path = second ? PickPath("check") : _imagePath;
+        if (second) { _readFile.Text = path; }
+        _busy = true;
+        _stop = new CancellationTokenSource();
+        CancellationToken token = _stop.Token;
+        _startStop.Text = "&Stop";
+        _startStop.Enabled = true;
+        UpdateButtons();
+        var job = new ReadJob(pcm, path);
+        int startAt = job.Saved();
+        DateTime t0 = DateTime.Now;
+        Action<string>? oldTrace = _sci!.Trace;
+        _sci.Trace = null;   // 262,144 lines would bury the log; errors are still logged below
+        Log($"read started: {path} (from {startAt})");
+        Task.Run(() =>
+        {
+            string status;
+            byte[]? img = null;
+            try
+            {
+                SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);   // keep the laptop awake
+                img = job.Run(done => BeginInvoke(() =>
+                {
+                    _bar.Value = done;
+                    double secs = (DateTime.Now - t0).TotalSeconds;
+                    int got = done - startAt;
+                    string eta = got > 2048 ? TimeSpan.FromSeconds((Pcm.FlashSize - done) * secs / got).ToString(@"h\:mm\:ss") : "working it out";
+                    _readStatus.Text = $"{done:N0} of {Pcm.FlashSize:N0} bytes  ({done * 100 / Pcm.FlashSize}%)\nTime left: {eta}";
+                }), token);
+                status = "Read complete. Click Next to verify it.";
+                Log("read complete");
+            }
+            catch (OperationCanceledException)
+            {
+                status = "Stopped. What was read is kept. Click Start to continue.";
+                Log("read stopped by user");
+            }
+            catch (Exception e) when (e is LinkException or PassThruException or IOException)
+            {
+                status = "The read stopped: " + e.Message + "\nWhat was read is kept. Check the cable and key, then click Start.";
+                Log("read failed: " + e.Message);
+            }
+            finally { SetThreadExecutionState(ES_CONTINUOUS); }
+            BeginInvoke(() =>
+            {
+                _busy = false;
+                _sci!.Trace = oldTrace;
+                _startStop.Text = "&Start";
+                _readStatus.Text = status;
+                if (img != null && !second) { _image = img; _startStop.Enabled = false; }
+                if (img != null && second)
+                {
+                    _secondPending = false;
+                    _startStop.Enabled = false;
+                    var (n, first) = ImageCheck.Diff(_image!, img);
+                    _secondReadMatches = n == 0;
+                    ShowPage(4);
+                    ShowVerify(n == 0
+                        ? "Second read: matches the first read byte for byte."
+                        : $"Second read: DIFFERS from the first in {n:N0} bytes (first at 0x{first[0]:X5}). Do not trust either file yet.");
+                }
+                UpdateButtons();
+            });
+        });
+    }
+
+    // ---------- verify
+
+    private void ShowVerify(string? extra)
+    {
+        if (_image == null) return;
+        ImageCheck c = ImageCheck.Of(_image);
+        var sb = new StringBuilder();
+        void Line(string s = "") => sb.Append(s).Append("\r\n");
+        Line("File: " + _imagePath);
+        Line("SHA-256: " + c.Sha256);
+        Line();
+        if (c.IsStock) Line("[ OK ]  Matches your verified stock backup exactly (same SHA-256).");
+        else Line("[ -- ]  Does not match the stock backup of 56041519AE. Normal for the spare computer or an edited file.");
+        Line($"[ {(c.PartIsBcd ? "OK" : "!!")} ]  Part number in the file: {c.PartNumber}");
+        if (c.ChecksumRuleKnown)
+            Line($"[ {(c.ChecksumOk ? "OK" : "!!")} ]  Checksum: sum {c.Sum8:X2}, must be {c.SumTarget:X2}.");
+        else
+            Line($"[ ?? ]  Checksum: sum {c.Sum8:X2}, byte at 0x2742 is {c.SumTarget:X2}. The rule is only proven for 56041519, so this is not a verdict.");
+        Line($"[ {(c.Bank3Blank ? "OK" : "--")} ]  Top quarter (0x30000 and up) {(c.Bank3Blank ? "is blank, as on the stock file." : "is not blank.")}");
+        Line();
+        if (extra != null) Line(extra);
+        if (c.IsStock) Line("Verified: this read is your stock file.");
+        else if (_secondReadMatches) Line("Verified: two full reads of this computer match.");
+        else Line("Not verified yet. Click \"Read again to confirm\": a backup counts only when two full reads match.");
+        _verify.Text = sb.ToString();
+        Log("verify: " + sb.ToString().Replace("\r\n", " | "));
+    }
+
+    private void CompareWithFile()
+    {
+        if (_image == null) return;
+        using var dlg = new OpenFileDialog { Filter = "Flash image|*.bin|All files|*.*" };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        byte[] other = File.ReadAllBytes(dlg.FileName);
+        var (n, first) = ImageCheck.Diff(_image, other);
+        string name = Path.GetFileName(dlg.FileName);
+        ShowVerify(n == 0
+            ? $"Compare: identical to {name}."
+            : $"Compare: {n:N0} bytes differ from {name}. First at: {string.Join(", ", first.Take(8).Select(a => "0x" + a.ToString("X5")))}");
+    }
+
+    private void OnClosing(object? sender, FormClosingEventArgs e)
+    {
+        if (_busy && _stop != null)
+        {
+            if (MessageBox.Show(this, "A read is running. Stop it and close? What was read is kept.", Text,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { e.Cancel = true; return; }
+            _stop.Cancel();
+        }
+        try { CloseCable(); } catch (Exception) { /* closing anyway */ }
+    }
+}

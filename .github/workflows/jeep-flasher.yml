@@ -1,0 +1,43 @@
+name: Build Jeep Flasher (Windows)
+
+on:
+  push:
+    branches: [main, 'batch-*']
+    paths: ['windows/**', '.github/workflows/jeep-flasher.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Test the core against the simulated engine computer
+        run: dotnet run --project windows/Flasher.Tests -c Release
+
+      - name: Build the wizard (one 32-bit exe)
+        run: dotnet publish windows/Flasher.App -c Release -o out
+
+      - name: Save a picture of every wizard page
+        run: |
+          Start-Process -FilePath out\JeepFlasher.exe -ArgumentList '--screenshots','shots' -Wait
+          Get-ChildItem shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JeepFlasher
+          path: out/JeepFlasher.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wizard-pages
+          path: shots/*.png
+          if-no-files-found: error

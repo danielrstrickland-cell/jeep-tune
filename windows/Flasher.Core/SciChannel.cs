@@ -1,0 +1,87 @@
+using System.Diagnostics;
+
+namespace JeepFlasher.Core;
+
+/// <summary>
+/// One Chrysler SCI channel through a J2534 cable, at the slow diagnostic speed (7812.5 baud).
+/// It only opens, sends request bytes and collects answer bytes. It never asks the cable for a programming voltage.
+/// </summary>
+public sealed class SciChannel : IDisposable
+{
+    private readonly IPassThru _pt;
+    private readonly uint _protocol;
+    private uint _device, _channel;
+    private bool _deviceOpen, _channelOpen;
+
+    /// <summary>Every request and answer, as text lines. The wizard shows and saves these.</summary>
+    public Action<string>? Trace;
+
+    public string CableVersion { get; private set; } = "";
+    public uint Baud { get; private set; }
+
+    public SciChannel(IPassThru pt, uint protocol = J2534.SCI_A_ENGINE)
+    {
+        if (protocol != J2534.SCI_A_ENGINE && protocol != J2534.SCI_B_ENGINE) throw new ArgumentException("engine SCI only");
+        _pt = pt;
+        _protocol = protocol;
+    }
+
+    public void Open()
+    {
+        _device = _pt.Open();
+        _deviceOpen = true;
+        CableVersion = _pt.Version(_device);
+        Trace?.Invoke("cable: " + CableVersion);
+        // The J2534 documents write the slow SCI speed as 7813; some drivers want 7812.
+        try { _channel = _pt.Connect(_device, _protocol, 0, 7813); Baud = 7813; }
+        catch (PassThruException e) when (e.Code == J2534.ERR_INVALID_BAUDRATE)
+        {
+            _channel = _pt.Connect(_device, _protocol, 0, 7812);
+            Baud = 7812;
+        }
+        _channelOpen = true;
+        _pt.StartPassAllFilter(_channel, _protocol);
+        _pt.ClearRx(_channel);
+        Trace?.Invoke($"SCI {(_protocol == J2534.SCI_A_ENGINE ? "A" : "B")} engine channel open at {Baud} baud");
+    }
+
+    public double BatteryVolts() => _pt.ReadVbatt(_device) / 1000.0;
+
+    public void ClearRx() => _pt.ClearRx(_channel);
+
+    /// <summary>
+    /// Sends the bytes, then collects answer bytes. Stops when <paramref name="expect"/> bytes are in, when the line has
+    /// been quiet for <paramref name="quietMs"/> after at least one byte (0 = don't use), or at the timeout.
+    /// </summary>
+    public byte[] Transact(byte[] tx, int expect, int timeoutMs, int quietMs = 0)
+    {
+        _pt.Write(_channel, _protocol, tx, 0, 200);
+        var rx = new List<byte>(expect > 0 ? expect : 16);
+        var total = Stopwatch.StartNew();
+        var quiet = Stopwatch.StartNew();
+        while (total.ElapsedMilliseconds < timeoutMs)
+        {
+            if (expect > 0 && rx.Count >= expect) break;
+            if (quietMs > 0 && rx.Count > 0 && quiet.ElapsedMilliseconds >= quietMs) break;
+            long left = timeoutMs - total.ElapsedMilliseconds;
+            uint wait = (uint)Math.Max(1, Math.Min(left, quietMs > 0 ? quietMs : 50));
+            PassThruMsg? m = _pt.Read(_channel, wait);
+            if (m == null) continue;
+            if ((m.RxStatus & J2534.RX_TX_MSG_TYPE) != 0) continue;   // the cable's note about our own send
+            if (m.Data.Length == 0) continue;
+            rx.AddRange(m.Data);
+            quiet.Restart();
+        }
+        byte[] got = rx.ToArray();
+        Trace?.Invoke($"TX {Hex(tx)} | RX {(got.Length == 0 ? "nothing" : Hex(got))} | {total.ElapsedMilliseconds} ms");
+        return got;
+    }
+
+    public static string Hex(byte[] b) => string.Join(" ", b.Select(x => x.ToString("X2")));
+
+    public void Dispose()
+    {
+        if (_channelOpen) { try { _pt.Disconnect(_channel); } catch (PassThruException) { } _channelOpen = false; }
+        if (_deviceOpen) { try { _pt.Close(_device); } catch (PassThruException) { } _deviceOpen = false; }
+    }
+}

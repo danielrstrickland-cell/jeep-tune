@@ -91,3 +91,42 @@ Every push to `main` builds and publishes a new release (`tune-<build>`).
 
 GitHub Actions runs `gradle :core:runCoreTests :app:assembleDebug`. Core tests (no Android needed):
 `gradle :core:runCoreTests`.
+
+## Jeep Flasher (Windows, Mongoose cable): help
+
+A small Windows program in `windows/`, separate from the tablet app. It reads the engine computer through a Drew Technologies
+Mongoose SCI cable (any J2534 cable that supports Chrysler SCI should work) and checks the read. **This version only reads.**
+It has no command that erases or changes the engine computer, and it never asks the cable for a programming voltage.
+
+**Get it.** Each push to a `batch-*` branch builds `JeepFlasher.exe` (GitHub > Actions > "Build Jeep Flasher (Windows)" > the run >
+Artifacts > JeepFlasher). One file, nothing to install. Windows 10 or 11. It is a 32-bit program on purpose, because the cable's
+driver is 32-bit. The same run saves a picture of every wizard page (artifact `wizard-pages`).
+
+**Before you start.** Install the Mongoose driver from Drew Technologies / Opus IVS. Plug the cable into the laptop and the Jeep.
+Key ON, engine OFF. Laptop on its charger; a battery charger on the Jeep is a good idea for the long read.
+
+**The wizard (Windows 2000/XP style, Back / Next).**
+1. **Welcome.**
+2. **Choose the cable.** Lists the J2534 cable drivers installed on the PC and picks the Mongoose. Pins: SCI A engine (6 and 7) is
+   the default; SCI B (12 and 7) is there in case a link test fails.
+3. **Connect and identify.** Opens the cable at the slow SCI speed, shows cable version and battery volts, and reads the 4 part-number
+   bytes (flash 0x273F) twice. It shows "56041519" for the 5.9 computer and says so when it is a different one (the spare).
+   Every request and answer is shown; **Save log...** writes them to a text file to send in when something is off.
+   An answer is only accepted if it repeats the address that was asked for; a bare value is refused.
+4. **Read.** All 256 KB, one byte at a time with SCI command 26 (the same command Jeep Tune used for the stock backup), 3 tries per
+   byte. Saved to `Documents\JeepFlasher\pcm-<part>-read.bin`. Progress is kept in a `.part` file every 256 bytes: Stop, a pulled
+   cable or a closed lid all resume where they stopped, after checking that the last saved bytes still match the computer.
+   The laptop is kept awake while it reads. Expect roughly one to two hours (not timed on the real cable yet).
+5. **Verify.** SHA-256 against the verified stock backup of 56041519AE (`2d3c2ff4...c88b`), part number, checksum (8-bit sum of
+   0x00000-0x2B3FF must equal the byte at 0x2742; proven for 56041519 only, shown as "not a verdict" for other part numbers), and
+   whether the top quarter is blank. **Compare with a file...** lists differing bytes against any .bin.
+   A read counts as verified when it equals the stock backup, or when **Read again to confirm** gives a second full read that matches
+   the first byte for byte.
+6. **Write (locked).** A page that explains writing is not in this version.
+
+**Not proven until the cable is here:** that this Mongoose's driver talks SCI at 7812.5 baud the way the program expects, how the
+answer bytes arrive through it (the link test handles three forms and logs anything else), and the real read speed.
+
+**For developers.** `windows/Flasher.Core` holds the logic (no UI), `windows/Flasher.Tests` runs it against a simulated cable and
+engine computer: `dotnet run --project windows/Flasher.Tests`. Set `JEEP_STOCK_BIN` to the real stock file to test against it
+(the read must come back with the stock SHA-256). Never commit a .bin.
