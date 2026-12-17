@@ -27,6 +27,20 @@ public final class Ramp {
         high = highRgb & 0xFFFFFF;
     }
 
+    /** Raised / lowered cell colours on the 3D surface (they must stand out from the surface ramp below). */
+    public static final int SURF_UP = 0xFF3D81, SURF_DOWN = 0x6FC3FF;
+    private static final double[] S_AT = {0, 0.30, 0.55, 0.80, 1};
+    private static final int[] S_RGB = {0x1B2A4A, 0x1F6F8B, 0x3FB8A0, 0xF0B040, 0xF2603C};
+
+    /** The 3D surface ramp: navy, teal, green, amber, coral. Wider than the grid ramp so height bands read at a glance. */
+    public static int surface(double t) {
+        if (Double.isNaN(t)) t = 0;
+        t = Math.max(0, Math.min(1, t));
+        for (int i = 1; i < S_AT.length; i++)
+            if (t <= S_AT[i]) return 0xFF000000 | mix(S_RGB[i - 1], S_RGB[i], (t - S_AT[i - 1]) / (S_AT[i] - S_AT[i - 1]));
+        return 0xFF000000 | S_RGB[S_RGB.length - 1];
+    }
+
     public static int mix(int a, int b, double t) {
         int r = (int) Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
         int g = (int) Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);

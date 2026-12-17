@@ -69,7 +69,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
     private CalEdit edit;
     private String baseName = "";
     private CalTable curT, baseT;
-    private boolean showStock, view3d;
+    private boolean showStock, view3d, blocks3d;
     private GlRenderer gl;
 
     private EditGridView grid;
@@ -79,7 +79,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
     private int syncG = -1, syncM = -1;    // the selection last shared with the View screen
     private LinearLayout scalarBox, flagBox, changeBox, selCard;
     private TextView pillChanged, pillSum, tvSel, tvBig, tvEmpty;
-    private Button bUndo, bRedo, bStock, bGrid, b3d, bExport;
+    private Button bUndo, bRedo, bStock, bGrid, b3d, bBlocks, bExport;
     private final Button[] bStep = new Button[4];
     private Button bSet, bPct, bSmooth, bBack;
     private final double[] stepAmt = new double[4];
@@ -268,8 +268,11 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         LinearLayout viewBox = Ui.segBox(this);
         bGrid = Ui.segButton(viewBox, "Grid");
         b3d = Ui.segButton(viewBox, "3D");
+        bBlocks = Ui.segButton(viewBox, "Blocks");
+        blocks3d = getSharedPreferences("tables", MODE_PRIVATE).getBoolean(TablesActivity.PREF_BLOCKS, false);
         bGrid.setOnClickListener(v -> { view3d = false; refresh(); });
-        b3d.setOnClickListener(v -> { view3d = true; refresh(); });
+        b3d.setOnClickListener(v -> set3d(false));
+        bBlocks.setOnClickListener(v -> set3d(true));
         bar.addView(viewBox, lp(-2, -2, 12, 0));
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         Button open = button("Open");
@@ -426,6 +429,14 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         refresh();
     }
 
+    /** Shows the 3D view as the smooth surface or as one block per cell; the look is remembered and shared with View. */
+    private void set3d(boolean blocks) {
+        view3d = true;
+        blocks3d = blocks;
+        getSharedPreferences("tables", MODE_PRIVATE).edit().putBoolean(TablesActivity.PREF_BLOCKS, blocks).apply();
+        refresh();
+    }
+
     private void refresh() {
         renderChips();
         boolean has = edit != null;
@@ -434,9 +445,11 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         grid.setVisibility(table && !view3d ? View.VISIBLE : View.GONE);
         gl.view().setVisibility(table && view3d ? View.VISIBLE : View.GONE);
         Ui.seg(bGrid, !view3d);
-        Ui.seg(b3d, view3d);
+        Ui.seg(b3d, view3d && !blocks3d);
+        Ui.seg(bBlocks, view3d && blocks3d);
         enable(bGrid, table);
         enable(b3d, table);
+        enable(bBlocks, table);
         scalarScroll.setVisibility(has && onScalars() ? View.VISIBLE : View.GONE);
         selCard.setVisibility(onScalars() ? View.GONE : View.VISIBLE);
         if (has && !onScalars()) {
@@ -445,7 +458,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
             baseT = edit.baseImage().table(t);
             grid.setTable(curT, baseT);
             // the 3D view is only fed while it shows; stock is the translucent ghost under the edited surface
-            if (view3d) gl.setTable(curT, baseT, null);
+            if (view3d) { gl.setBlocks(blocks3d); gl.setTable(curT, baseT, null); }
         } else {
             curT = null;
             baseT = null;

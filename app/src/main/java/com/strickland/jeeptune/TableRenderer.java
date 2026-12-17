@@ -41,6 +41,8 @@ public interface TableRenderer {
     /** True while something moves (replay playing, live dot, tilt): render continuously; false: only when dirty. */
     default void setAnimating(boolean on) { }
     default void resetCamera() { }
+    /** 3D look: false = smooth surface, true = one block per cell with its value on top. */
+    default void setBlocks(boolean on) { }
     /** True when this renderer can take a tilt offset (orbit from the tablet's motion). */
     default boolean supportsTilt() { return false; }
     /** Extra camera yaw and pitch (radians) from tablet tilt, relative to the pose; 0, 0 clears it. */

@@ -88,12 +88,15 @@ public final class TablesActivity extends Activity implements TableRenderer.List
     private long liveAt;
 
     private static final String PREFS = "tables", PREF_NATIVE = "renderer_native";
+    /** Shared with the editor: the 3D view shows one block per cell instead of the smooth surface. */
+    static final String PREF_BLOCKS = "blocks3d";
     private static final long GPS_STALE_MS = 5000;
     private TableRenderer renderer;
     private boolean useNative = true, started;
     private FrameLayout stage;
     private TextView tip;
-    private Button bRenderer, bTilt, bReset, bScalars;
+    private Button bRenderer, bTilt, bReset, bBlocks, bScalars;
+    private boolean blocks3d;
     private LinearLayout panel;
     private TextView panelBody;
     private Button bPanelScalars, bPanelChanges;
@@ -163,6 +166,7 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         }
         groups = TableGroups.build(def);
         useNative = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_NATIVE, true);
+        blocks3d = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_BLOCKS, false);
         tilt = new TiltController(this, (yaw, pitch) -> { if (renderer != null) renderer.setTiltOffset(yaw, pitch); });
         locMgr = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         setContentView(build());
@@ -251,6 +255,11 @@ public final class TablesActivity extends Activity implements TableRenderer.List
     }
 
     /** Three buttons sharing a row equally. */
+    private void updateBlocksButton() {
+        bBlocks.setText(blocks3d ? "Blocks: on" : "Blocks: off");
+        style(bBlocks, blocks3d);
+    }
+
     private LinearLayout thirds(Button... bs) {
         LinearLayout r = row();
         for (int i = 0; i < bs.length; i++) {
@@ -398,7 +407,14 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         bReset.setOnClickListener(v -> renderer.resetCamera());
         bRenderer = button("");
         bRenderer.setOnClickListener(v -> toggleRenderer());
-        opts.addView(thirds(bTilt, bReset), below(-1, -2, 8));
+        bBlocks = button("Blocks: off");
+        bBlocks.setOnClickListener(v -> {
+            blocks3d = !blocks3d;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_BLOCKS, blocks3d).apply();
+            renderer.setBlocks(blocks3d);
+            updateBlocksButton();
+        });
+        opts.addView(thirds(bTilt, bReset, bBlocks), below(-1, -2, 8));
         opts.addView(bRenderer, below(-1, -2, 8));
         right.addView(opts, below(-1, -2, 12));
 
@@ -656,6 +672,8 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         bRenderer.setText(useNative ? "3D drawn by: this app" : "3D drawn by: web view");
         shell.file(cur == null ? "no file open" : curName);
         bReset.setVisibility(useNative ? View.VISIBLE : View.GONE);
+        bBlocks.setVisibility(useNative ? View.VISIBLE : View.GONE);
+        updateBlocksButton();
         updatePanel();
         updateTiltButton(SystemClock.elapsedRealtime());
     }
@@ -765,6 +783,7 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         renderer.setMode(mode);
         renderer.setShowHits(showHits);
         renderer.setShowGhost(showGhost);
+        renderer.setBlocks(blocks3d);
         if (tiltOn && !renderer.supportsTilt()) setTilt(false);
         refresh();
     }
