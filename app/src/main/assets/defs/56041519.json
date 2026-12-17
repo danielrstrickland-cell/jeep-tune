@@ -5,7 +5,7 @@
   "size": 262144,
   "sha256": "2d3c2ff48c81177c95221f3392e75f3874c808b8b00a4267842fbea24362c88b"
  },
- "notes": "Draft v2. '?' = unconfirmed. Calibration also lives at 0x045A, 0x6009, 0x6F00-0x8440, 0xA000-0xA41B.",
+ "notes": "Draft v2. Decel fuel cut (dfco*): entry logic 0x1224A, exit 0x11934; the two ends are the y values of 2-point curves at 0x3A31 / 0x3A4D. '?' = unconfirmed. Calibration also lives at 0x045A, 0x6009, 0x6F00-0x8440, 0xA000-0xA41B.",
  "formats": {
   "curve2d": "[hdr] then n (x,y) byte pairs; n = hdr & 0x7F; hdr bit7 = signed y",
   "table3d_byte": "[rows][cols][flag] then rows*cols bytes row-major; flag 0xFF = signed",
@@ -214,6 +214,59 @@
    "name": "Fault-mode rev limit ?",
    "addr": "0x6009",
    "type": "u8",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoEnterCold",
+   "name": "Decel fuel cut starts, rpm above idle target (0 C end) ?",
+   "addr": "0x3A33",
+   "type": "u16be",
+   "scale": "rpm = raw/8",
+   "stock": "1696",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoEnterHot",
+   "name": "Decel fuel cut starts, rpm above idle target (80 C end) ?",
+   "addr": "0x3A36",
+   "type": "u16be",
+   "scale": "rpm = raw/8",
+   "stock": "1696",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoExitCold",
+   "name": "Decel fuel cut ends, rpm above idle target (0 C end) ?",
+   "addr": "0x3A4F",
+   "type": "u16be",
+   "scale": "rpm = raw/8",
+   "stock": "502",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoExitHot",
+   "name": "Decel fuel cut ends, rpm above idle target (80 C end) ?",
+   "addr": "0x3A52",
+   "type": "u16be",
+   "scale": "rpm = raw/8",
+   "stock": "502",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoDelay",
+   "name": "Decel fuel cut delay (ticks) ?",
+   "addr": "0x3A82",
+   "type": "u16be",
+   "stock": "255",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoExitPw",
+   "name": "Decel fuel cut ends above this pulse width ?",
+   "addr": "0x3A74",
+   "type": "u16be",
+   "scale": "ms = raw*0.0044 (log fit)",
+   "stock": "1024",
    "confidence": "medium"
   }
  ],
