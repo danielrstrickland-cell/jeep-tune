@@ -65,7 +65,8 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the **E
 - Table list: Spark A (EGR off), Spark B (EGR on, not used), After-start spark, Fuel A (EGR off), Fuel B (EGR on, not used), Charge temp retard, Coolant retard, Idle spark curves, Idle rpm, 3-4 shift.
   **Scalars** on the right lists rev limit, speed constant and others with units; **Changes** appears next to it when a compare file is open. **Open**, **Compare** and **Tune log** are in the file card above them. A `?` means the definition is not confirmed yet.
 - Views: **Grid** heat map (rpm rows, MAP columns, tap a cell for address, raw and scaled value; pinch to zoom, swipe to change table),
-  **3D** surface and **Slice** (slider picks an rpm row, value vs MAP). Curves show as a line chart.
+  **3D** surface, **Blocks** and **Slice** (slider picks an rpm row, value vs MAP). Curves show as a line chart.
+  **3D** is the smooth Studio look: a subdivided surface in a navy to coral ramp, a floor grid, and rounded values on the walls. **Blocks** shows the same view as one block per cell with its value on top. The choice is remembered and shared by View and Edit.
   Tables whose axes are not known yet show index numbers 0..n.
 - **Compare with...** (default pick: the first verified read): differing cells are outlined (warm = raised, cool = lowered),
   **Changes** lists cells and bytes, including bytes outside any known table. **Ghost stock** draws the compare file under the 3D surface.
