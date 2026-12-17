@@ -32,6 +32,12 @@ Jeep Tune owns the dongle while reading. It tells Jeep Dash (`com.strickland.jee
 - Receiver side: register for the action (manifest receiver, exported) and treat the dongle as busy until `busy=false`
   or until about 90 s pass with no heartbeat (covers a killed Jeep Tune process).
 
+## Links to Jeep Dash
+
+- **Live in the editor.** When Jeep Dash is linked and reading, the table editor (Edit, Grid, tables with rpm and MAP axes) outlines the cell the engine is in (teal) and fills each cell you have driven through with a figure: fuel trim (short plus long, with a green, amber or red bar), timing, or the highest knock sensor volts, switched with Trim, Timing and Knock above the grid. Only values the dash actually read and sent are counted; a cell with no reading for a value shows nothing. The readings are kept (about an hour) and fill any table you open; Clear live empties them. The dash sends what it already reads, so open its Jeep Center Live tab or a Tune log with trims, timing and knock to feed them. Nothing is sent to the Jeep.
+- **Drive logs.** Simulate has From Jeep Dash: it lists the drive and tune logs in Jeep Dash (newest first) and replays the one you pick, no file hunting. Only this app can read them from Jeep Dash.
+- **Open from the dash.** Jeep Dash's Home has a Jeep Tune tile.
+
 ## Help: getting around (one workspace)
 
 Every screen has the same bar across the top with the four steps of the job. Tap a step to go there; each screen keeps its place.

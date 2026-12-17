@@ -15,4 +15,6 @@ final class Work {
     /** The file open in View, kept so the screen can be rebuilt (theme change) without losing it. */
     static byte[] viewBytes;
     static String viewName = "";
+    /** Live readings Jeep Dash sent while the editor was open (kept so any table can be filled from them). */
+    static final com.strickland.jeeptune.core.LiveSamples live = new com.strickland.jeeptune.core.LiveSamples();
 }

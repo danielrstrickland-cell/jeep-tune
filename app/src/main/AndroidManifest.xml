@@ -12,6 +12,11 @@
          already granted it; the app never asks for it. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
+    <!-- Jeep Dash's drive logs (read only) for the simulator, and its live feed. -->
+    <queries>
+        <package android:name="com.strickland.jeepdash" />
+    </queries>
+
     <application
         android:name=".TuneApp"
         android:allowBackup="false"
