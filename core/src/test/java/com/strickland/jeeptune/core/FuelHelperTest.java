@@ -101,7 +101,7 @@ public class FuelHelperTest {
         T.ok(lo.cells.get(0).lean && lo.cells.get(0).level == Risk.Level.NOTE, "light lean at low load is a note");
     }
 
-    public static void applyMovesBothFuelTablesAndUndoes() {
+    public static void applyMovesFuelAOnlyAndUndoes() {
         CalDef d = CalTest.realDef();
         CalEdit e = new CalEdit(EditTest.image(d), d);
         FuelHelper.Result r = FuelHelper.analyze(e.image(), steady(60, 1700, 52.7, 4, 2, 2, 190, 5));
@@ -111,7 +111,7 @@ public class FuelHelperTest {
         for (FuelHelper.Cell x : r.cells) if (x.selected) pick.add(x);
         T.ok(FuelHelper.apply(e, pick) >= 1, "changed cells");
         T.near(a0 * 1.05, e.image().table(d.table("fuelA")).valAt(c.row, c.col), a0 * 0.002, "fuel A +5%");
-        T.near(b0 * 1.05, e.image().table(d.table("fuelB")).valAt(c.row, c.col), b0 * 0.002, "fuel B +5%");
+        T.near(b0, e.image().table(d.table("fuelB")).valAt(c.row, c.col), 1e-9, "fuel B untouched (EGR-on table, never read)");
         T.ok(e.dirty() && e.canUndo(), "an ordinary undoable edit");
         while (e.canUndo()) e.undo();
         T.ok(!e.dirty(), "undo puts it all back");

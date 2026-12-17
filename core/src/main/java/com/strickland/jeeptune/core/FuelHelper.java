@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Part-throttle fuel helper. Reads a real Jeep Dash drive log and, for each Fuel A / Fuel B cell the engine actually
+ * Part-throttle fuel helper. Reads a real Jeep Dash drive log and, for each Fuel A cell the engine actually
  * sat in while in closed loop, works out how far the computer's own fuel trims (short plus long term, in percent,
  * positive = adding fuel) had to correct it. A cell whose trims average +4 % is 4 % too lean, so the suggestion adds 4 %.
  * Nothing here is estimated: every number comes from the log or the calibration. It only proposes; the caller applies
@@ -257,12 +257,12 @@ public final class FuelHelper {
     }
 
     /**
-     * Applies the chosen suggestions to Fuel A and Fuel B (the same percent in the same cell; the log does not say
-     * which table the computer used, and B differs from A in only a few cells). One undo step per table and percent.
+     * Applies the chosen suggestions to Fuel A only: the code reads Fuel B only while EGR is on, and EGR
+     * never turns on in this calibration. One undo step per table and percent.
      * Returns the number of cells changed in Fuel A.
      */
     public static int apply(CalEdit e, List<Cell> chosen) {
-        CalDef.TableDef fa = e.def.table("fuelA"), fb = e.def.table("fuelB");
+        CalDef.TableDef fa = e.def.table("fuelA");
         int changed = 0;
         // group cells by the percent so each group is one undo step
         List<Double> pcts = new ArrayList<>();
@@ -272,7 +272,6 @@ public final class FuelHelper {
             List<int[]> cells = new ArrayList<>();
             for (Cell c : chosen) if (c.suggestPct == p) cells.add(new int[]{c.row, c.col});
             if (fa != null) changed += e.edit(fa, cells, CalEdit.Op.PERCENT, p);
-            if (fb != null) e.edit(fb, cells, CalEdit.Op.PERCENT, p);
         }
         return changed;
     }

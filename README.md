@@ -137,7 +137,7 @@ with `SimChartView` and `SimMapView` (Canvas, drawn only when data changes).
 ### Fuel helper (idle and cruise cleanup from your trims)
 
 On the **Simulate** screen, **Fuel helper** reads a Jeep Dash drive log (the last one you loaded there, or tap **Drive log**) and
-suggests Fuel A / Fuel B changes cell by cell from the computer's own trims. Nothing is estimated: the number is the log's
+suggests Fuel A changes cell by cell from the computer's own trims. Nothing is estimated: the number is the log's
 short-term plus long-term trim (positive = the computer was adding fuel, so the cell was too lean and gets that percent more).
 
 - **Used:** closed-loop samples only. **Left out:** open loop (MAP 85 kPa or more, or wide throttle), fuel cut, engine under 160 F,
@@ -149,7 +149,7 @@ short-term plus long-term trim (positive = the computer was adding fuel, so the 
 - **Lean flags:** a suggestion that takes fuel out is called out, and above 60 kPa it is marked knock-prone (no knock sensor: listen for ping).
 - **Mechanical warning:** if idle trims average 8 % or more off zero (rich idle, low idle vacuum, the cylinder 8 leak), the idle cells start
   unticked and a warning says to find the cause first; tuning over it would hide it.
-- **Apply** puts the ticked cells in the editor's working copy (same percent in Fuel A and B, undoable there). It never flashes anything.
+- **Apply** puts the ticked cells in the editor's working copy (Fuel A only: the code reads Fuel B only while EGR is on, and it never is; undoable there). It never flashes anything.
   After a flash, reset the learned values so the long-term trims relearn.
 - Only narrowband trims are used. Wide-open throttle is open loop and needs a wideband; a `wb_afr` log column is read but not used yet.
 

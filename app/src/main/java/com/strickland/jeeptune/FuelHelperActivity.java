@@ -34,7 +34,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Fuel helper: reads a real Jeep Dash drive log and proposes Fuel A / B corrections cell by cell from the computer's
+ * Fuel helper: reads a real Jeep Dash drive log and proposes Fuel A corrections cell by cell from the computer's
  * own fuel trims (idle and cruise, closed loop only). You tick the cells you accept and apply them to the editor's
  * working copy, where they can be undone like any edit. Nothing is sent to the engine computer.
  */
@@ -234,7 +234,7 @@ public final class FuelHelperActivity extends Activity {
         if (pick.isEmpty() || edit == null) return;
         int lean = 0;
         for (FuelHelper.Cell c : pick) if (c.lean) lean++;
-        String msg = pick.size() + " cells in Fuel A and Fuel B. " + (lean > 0 ? lean + " of them take fuel out (leaner). " : "All add fuel. ")
+        String msg = pick.size() + " cells in Fuel A. " + (lean > 0 ? lean + " of them take fuel out (leaner). " : "All add fuel. ")
                 + "This changes the working copy in the editor only; you can undo it there. After a flash, reset the learned values so the long-term trims relearn.";
         new AlertDialog.Builder(this).setTitle("Apply to the edit?").setMessage(msg)
                 .setPositiveButton("Apply", (d, w) -> doApply(pick)).setNegativeButton("Cancel", null).show();
