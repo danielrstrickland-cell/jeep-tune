@@ -88,6 +88,8 @@ public final class CalDef {
 
     public static final class TableDef {
         public final String id, name, kind, rows, cols, confidence, note;
+        /** Set when the computer may never read this table; names the check ("egrOff", see Risk.unused). */
+        public final String unused;
         public final int addr;
         public final Scale scale, xScale, yScale;
 
@@ -100,6 +102,7 @@ public final class CalDef {
             cols = MiniJson.str(m, "cols");
             confidence = MiniJson.str(m, "confidence");
             note = MiniJson.str(m, "note");
+            unused = MiniJson.str(m, "unused");
             addr = parseAddr(MiniJson.str(m, "addr"));
             scale = Scale.parse(MiniJson.str(m, "scale"));
             xScale = Scale.parse(MiniJson.str(m, "x"));

@@ -190,7 +190,7 @@ public class ViewTest {
         hits[2][4] = 42;
         List<String> l = CellInfo.tooltip(cur, ref, hits, 2, 4);
         String all = String.join("|", l);
-        T.eq("Main spark A", l.get(0), "table name");
+        T.eq("Main spark A (EGR off)", l.get(0), "table name");
         T.ok(l.get(1).contains("rpm") && l.get(1).contains("kPa"), "axes: " + l.get(1));
         T.ok(all.contains("Value  11.5 deg"), all);
         T.ok(all.contains("Raw  0x17 (23)"), all);

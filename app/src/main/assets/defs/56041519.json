@@ -29,24 +29,26 @@
  "tables": [
   {
    "id": "sparkA",
-   "name": "Main spark A",
+   "name": "Main spark A (EGR off)",
    "addr": "0x2868",
    "kind": "table3d_byte",
    "rows": "rpm17",
    "cols": "map9",
    "scale": "deg = raw/2",
    "confidence": "high",
-   "note": "active off idle"
+   "note": "active off idle; the only main spark table this computer uses, because EGR is switched off in the calibration (code 0x10376-0x1039A)"
   },
   {
    "id": "sparkB",
-   "name": "Main spark B ?",
+   "name": "Main spark B (EGR on)",
    "addr": "0x2904",
    "kind": "table3d_byte",
    "rows": "rpm17",
    "cols": "map9",
    "scale": "deg = raw/2",
-   "confidence": "medium"
+   "confidence": "high",
+   "unused": "egrOff",
+   "note": "used only while the EGR solenoid is commanded on (RAM $D0 bit 4, delay timer $AD; actuator test 13 10). The enable thresholds at 0x39B8-0x39BF are set so EGR never turns on. Differs from A in 2 cells of the 608 rpm row"
   },
   {
    "id": "sparkC",

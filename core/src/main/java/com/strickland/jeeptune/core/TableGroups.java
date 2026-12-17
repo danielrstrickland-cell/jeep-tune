@@ -13,7 +13,7 @@ public final class TableGroups {
     }
 
     private static final String[][] LAYOUT = {
-            {"Spark A", "sparkA"}, {"Spark B", "sparkB"}, {"After-start spark", "sparkC"},
+            {"Spark A (EGR off)", "sparkA"}, {"Spark B (EGR on, not used)", "sparkB"}, {"After-start spark", "sparkC"},
             {"Fuel A", "fuelA"}, {"Fuel B", "fuelB"},
             {"Charge temp retard", "iatRetard"}, {"Coolant retard", "ectRetard"},
             {"Idle spark curves", "idleSparkPN", "idleSparkDrive", "idleSparkLow", "idleSparkHigh"},
