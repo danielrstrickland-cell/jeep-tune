@@ -194,6 +194,11 @@ public final class MainActivity extends Activity {
         style(bTables, false, true);
         bTables.setOnClickListener(v -> startActivity(new android.content.Intent(this, TablesActivity.class)));
         head.addView(bTables, lp(-2, -2, 0));
+        Button bEdit = button("Edit tables", 40, 14);
+        style(bEdit, false, true);
+        bEdit.setOnClickListener(v -> startActivity(new android.content.Intent(this, EditActivity.class)));
+        head.addView(bEdit, lp(-2, -2, 0));
+        ((LinearLayout.LayoutParams) bEdit.getLayoutParams()).leftMargin = dp(10);
         chipDongle = chip("Dongle: ...");
         head.addView(chipDongle, lp(-2, -2, 0));
         ((LinearLayout.LayoutParams) chipDongle.getLayoutParams()).leftMargin = dp(10);

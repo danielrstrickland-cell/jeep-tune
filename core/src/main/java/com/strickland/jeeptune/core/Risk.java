@@ -1,0 +1,131 @@
+package com.strickland.jeeptune.core;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Flags edits that can hurt the engine: more spark (knock), less fuel (lean), a higher rev limit, a lower idle
+ * target, and edits to tables the def has not confirmed. The 5.9 has no knock sensor, so the computer cannot pull
+ * timing back by itself. It is naturally aspirated, so there is no boost to raise. The load line between
+ * "caution" and "danger" (HIGH_LOAD_KPA) is a judgement call, not a factory number.
+ */
+public final class Risk {
+    public enum Level { NOTE, CAUTION, DANGER }
+
+    /** At and above this manifold pressure the engine is under real load and runs open loop at wide throttle. */
+    public static final double HIGH_LOAD_KPA = 60;
+
+    public static final class Flag {
+        public final Level level;
+        public final String kind, tableId, text;     // kind: knock, lean, rich, rev, idle, unconfirmed, speed
+        Flag(Level level, String kind, String tableId, String text) {
+            this.level = level;
+            this.kind = kind;
+            this.tableId = tableId;
+            this.text = text;
+        }
+    }
+
+    private Risk() { }
+
+    private static final class Span {
+        int n, hiLoad;
+        double maxAbs, rLo = Double.MAX_VALUE, rHi = -Double.MAX_VALUE, cLo = Double.MAX_VALUE, cHi = -Double.MAX_VALUE, maxPct;
+
+        void add(CalTable t, int r, int c, double delta, double baseVal) {
+            n++;
+            maxAbs = Math.max(maxAbs, Math.abs(delta));
+            if (baseVal != 0) maxPct = Math.max(maxPct, Math.abs(delta / baseVal) * 100);
+            if (!t.curve) { rLo = Math.min(rLo, t.rowAxis[r]); rHi = Math.max(rHi, t.rowAxis[r]); }
+            cLo = Math.min(cLo, t.colAxis[c]);
+            cHi = Math.max(cHi, t.colAxis[c]);
+            if (mapCols(t) && t.colAxis[c] >= HIGH_LOAD_KPA) hiLoad++;
+        }
+
+        String where(CalTable t) {
+            StringBuilder sb = new StringBuilder();
+            if (!t.curve && t.rowKnown) sb.append(range(rLo, rHi, t.rowDec)).append(' ').append(t.rowUnit);
+            if (t.colKnown) sb.append(sb.length() > 0 ? ", " : "").append(range(cLo, cHi, t.colDec)).append(' ').append(t.colUnit);
+            return sb.length() == 0 ? "" : " (" + sb + ")";
+        }
+    }
+
+    private static boolean mapCols(CalTable t) { return !t.curve && t.colKnown && "kPa".equalsIgnoreCase(t.colUnit); }
+
+    private static String range(double a, double b, int dec) {
+        String x = CellInfo.num(a, dec), y = CellInfo.num(b, dec);
+        return x.equals(y) ? x : x + " to " + y;
+    }
+
+    private static String cells(int n) { return n + (n == 1 ? " cell" : " cells"); }
+
+    public static List<Flag> analyze(CalImage cur, CalImage base) {
+        List<Flag> out = new ArrayList<>();
+        for (CalDef.TableDef td : cur.def.tables) {
+            CalTable t = cur.table(td), b = base.table(td);
+            if (!t.ok() || !b.ok() || t.rows != b.rows || t.cols != b.cols) continue;
+            Span up = new Span(), down = new Span();
+            for (int r = 0; r < t.rows; r++) for (int c = 0; c < t.cols; c++) {
+                double d = t.val[r][c] - b.val[r][c];
+                if (t.raw[r][c] > b.raw[r][c]) up.add(t, r, c, d, b.val[r][c]);
+                else if (t.raw[r][c] < b.raw[r][c]) down.add(t, r, c, d, b.val[r][c]);
+            }
+            if (up.n == 0 && down.n == 0) continue;
+            String id = td.id, name = td.cleanName();
+            int dec = Math.max(t.dec, 1);
+            if (id.startsWith("spark") && up.n > 0) {
+                boolean hard = up.hiLoad > 0 || !mapCols(t);
+                out.add(new Flag(hard ? Level.DANGER : Level.CAUTION, "knock", id, String.format(Locale.US,
+                        "Knock-prone: %s raised up to %." + dec + "f %s in %s%s. %sNo knock sensor on this engine, so nothing pulls timing back. Listen for ping, 93 octane only.",
+                        name, up.maxAbs, t.unit, cells(up.n), up.where(t), hard ? "" : "Light load only, lower risk. ")));
+            } else if ((id.equals("iatRetard") || id.equals("ectRetard")) && up.n > 0) {
+                out.add(new Flag(Level.DANGER, "knock", id, String.format(Locale.US,
+                        "Knock-prone: %s pulls up to %." + dec + "f %s less timing in %s. That removes hot-engine protection; no knock sensor on this engine.",
+                        name, up.maxAbs, t.unit, cells(up.n))));
+            } else if (id.startsWith("idleSpark") && up.n > 0) {
+                out.add(new Flag(Level.CAUTION, "knock", id, String.format(Locale.US,
+                        "%s raised up to %." + dec + "f %s in %s%s. Idle only, low knock risk, but it changes how the idle holds.",
+                        name, up.maxAbs, t.unit, cells(up.n), up.where(t))));
+            } else if (id.startsWith("fuel")) {
+                if (down.n > 0) {
+                    boolean hard = down.hiLoad > 0 || !mapCols(t);
+                    out.add(new Flag(hard ? Level.DANGER : Level.CAUTION, "lean", id, String.format(Locale.US,
+                            "Lean: %s lowered up to %.1f%% in %s%s. %s",
+                            name, down.maxPct, cells(down.n), down.where(t),
+                            hard ? "High load runs open loop, so the oxygen sensors will not correct it. Log O2 and trims before any wide-throttle pull."
+                                    : "Light load only; closed loop trims should correct it. Log the fuel trims.")));
+                }
+                if (up.n > 0) out.add(new Flag(Level.NOTE, "rich", id, String.format(Locale.US,
+                        "%s raised up to %.1f%% in %s%s. Richer; log the fuel trims.", name, up.maxPct, cells(up.n), up.where(t))));
+            } else if (id.startsWith("idleRpm") && down.n > 0) {
+                out.add(new Flag(Level.CAUTION, "idle", id, String.format(Locale.US,
+                        "Stall risk: %s lowered up to %.0f %s in %s%s.", name, down.maxAbs, t.unit, cells(down.n), down.where(t))));
+            }
+            if (td.uncertain()) out.add(new Flag(Level.CAUTION, "unconfirmed", id,
+                    name + " is not confirmed in the definition yet. Treat this edit as a guess until it is checked."));
+        }
+        for (CalDef.ScalarDef s : cur.def.scalars) {
+            CalImage.Scalar now = cur.scalar(s), was = base.scalar(s);
+            if (now.error != null || was.error != null || now.raw == was.raw) continue;
+            String name = s.cleanName();
+            if (s.id.equals("revLimit") && now.raw > was.raw) {
+                out.add(new Flag(Level.CAUTION, "rev", s.id, "Rev limit raised from " + was.valueText() + " to " + now.valueText()
+                        + ". Stock valve springs and the fuel table past 4800 rpm were not checked for this."));
+            } else if (s.id.equals("speedK")) {
+                out.add(new Flag(Level.NOTE, "speed", s.id, String.format(Locale.US,
+                        "Speed constant changed %+.1f%%. Indicated speed and odometer change by the same amount, and so does anything in the computer that uses vehicle speed.",
+                        (now.raw - was.raw) * 100.0 / Math.max(1, was.raw))));
+            }
+            if (s.uncertain()) out.add(new Flag(Level.CAUTION, "unconfirmed", s.id,
+                    name + " is not confirmed in the definition yet. Treat this edit as a guess until it is checked."));
+        }
+        return out;
+    }
+
+    public static Level worst(List<Flag> flags) {
+        Level w = null;
+        for (Flag f : flags) if (w == null || f.level.ordinal() > w.ordinal()) w = f.level;
+        return w;
+    }
+}

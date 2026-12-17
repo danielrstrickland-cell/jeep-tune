@@ -36,7 +36,7 @@ Jeep Tune owns the dongle while reading. It tells Jeep Dash (`com.strickland.jee
 
 The **Tables** button on the main screen opens a **read-only** viewer for calibration tables in a `.bin` you already have
 (a saved read, or any file via the file picker). It never talks to the engine computer, sends no dongle frames (the `Frames.java`
-allow-list is untouched), and never writes or edits a `.bin`.
+allow-list is untouched), and never writes or edits a `.bin` (editing is the separate **Edit tables** screen below).
 
 - Shows the file name, a part-number check against the definition (the part number is stored as BCD digits at flash 0x273F, also 0x2746; the viewer shows "Part 56041519 ✓" or what the file holds instead), and the SHA-256 (tap to copy).
 - Chips: Spark A, Spark B, After-start spark, Fuel A, Fuel B, Charge temp retard, Coolant retard, Idle spark curves, Idle rpm, 3-4 shift.
@@ -50,6 +50,35 @@ allow-list is untouched), and never writes or edits a `.bin`.
   cells by samples spent there. The replay bar plays, pauses and scrubs the log (1x / 4x / 16x) with a dot and a fading trail on the grid and 3D.
 - **Live dot:** while the viewer is open it listens for the broadcast `com.strickland.jeepdash.action.LIVE` from Jeep Dash
   (float `rpm`, float `map_kpa`, long `t`) and shows a dot at the current cell.
+
+## Edit tables (calibration editor)
+
+**Edit tables** on the main screen (or **Edit…** in the Tables viewer, which hands over the open file) changes calibration values on a
+**working copy** of a `.bin` and exports a new file. **It never sends anything to the engine computer**: it does not use the dongle, and the
+`Frames.java` allow-list is untouched. The file you open is never changed.
+
+- **What can be edited:** every table, curve and scalar in the definition: Spark A/B, After-start spark, Fuel A/B, the retard tables,
+  idle spark curves, idle rpm, 3-4 shift, and the scalars (rev limit, rev limit hysteresis, speed constant, and others). Axis breakpoints
+  are not editable. A `?` means the definition is not confirmed yet; editing those raises a caution.
+- **Opening:** only a file that has the 56041519 part number and passes the computer's own checksum is accepted. The edit in progress is
+  saved after every change and picked up again next time (undo history is not kept across restarts).
+- **Selecting:** tap a cell, drag for a block, tap a row or column heading for all of it, tap the top-left corner for the whole table.
+- **Side panel:** shows the selection and how far it is from stock, four step buttons (degrees in 0.5 / 1.0, fuel in 1% / 5%, other
+  tables in stored steps), **Set value**, **± %**, **Smooth** (averages each selected cell with its neighbours) and **Stock**
+  (puts the selection back). Changed cells are outlined warm (raised) or cool (lowered); a dot marks chips with changes.
+- **Undo / Redo** step through edits (up to 200). **Show stock** flips the grid to the stock values and back.
+- **Changes** lists what differs from the opened file per table; tap to jump there, **Revert** to put that table or scalar back.
+- **Flags** (red = danger, amber = caution):
+  - *Knock-prone:* any spark raised (danger at 60 kPa MAP and above, caution below), or a retard table pulling less timing.
+    The 5.9 has no knock sensor, so nothing pulls timing back by itself.
+  - *Lean:* fuel lowered (danger at 60 kPa and above, where wide throttle runs open loop; caution below). Fuel raised is a note.
+  - Rev limit raised, idle target lowered (stall risk), speed constant changed, and any edit to an unconfirmed (`?`) table.
+  - The engine is naturally aspirated, so there are no boost tables to flag. The 60 kPa line is a judgement call, not a factory number.
+- **Export .bin** asks once (listing the changes and flags), fixes the checksum, and saves `jeeptune-edit-<date>-<hash>.bin` plus a
+  `.txt` report (base and new SHA-256, changes, flags, every changed cell) to Downloads/JeepTune. Export refuses unless every changed
+  byte is a table or scalar byte or the checksum spare byte, and the part number is untouched.
+- **Checksum:** the computer adds up bytes 0x00000-0x2B3FF (8-bit) at key-off and compares with the byte at 0x2742. Export changes the
+  unused byte at 0x2B3FF so the sum still matches. Logic: `core/.../Checksum.java`, edits `CalEdit.java`, flags `Risk.java`.
 
 ### Tables: help (gestures, pen, tilt, renderer)
 

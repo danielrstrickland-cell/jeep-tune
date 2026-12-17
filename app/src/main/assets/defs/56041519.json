@@ -217,5 +217,5 @@
    "confidence": "medium"
   }
  ],
- "checksum": "unknown"
+ "checksum": "8-bit sum of 0x00000-0x2B3FF equals the byte at 0x2742 (pointer at 0x0200 + 3); checked at key-off; fix with spare byte 0x2B3FF"
 }

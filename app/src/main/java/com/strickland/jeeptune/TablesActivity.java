@@ -281,7 +281,13 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         log.setOnClickListener(v -> pickDocument(REQ_LOG));
         sc.setOnClickListener(v -> togglePanel(1));
         bChanges.setOnClickListener(v -> togglePanel(2));
+        Button editB = button("Edit…");
+        editB.setOnClickListener(v -> {
+            if (cur != null) { EditActivity.pendingBytes = cur.data.clone(); EditActivity.pendingName = curName; }
+            startActivity(new Intent(this, EditActivity.class));
+        });
         head.addView(open, gap(-2, -2, 0));
+        head.addView(editB, gap(-2, -2, 8));
         head.addView(cmp, gap(-2, -2, 8));
         head.addView(log, gap(-2, -2, 8));
         head.addView(sc, gap(-2, -2, 8));

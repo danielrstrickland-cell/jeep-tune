@@ -48,6 +48,16 @@ public final class CalDef {
             }
         }
 
+        /** The stored number for a value (not rounded): the reverse of apply. */
+        public double invert(double value) {
+            switch (op) {
+                case '/': return value * k;
+                case '+': return value - k;
+                case '-': return value + k;
+                default: return value / k;
+            }
+        }
+
         /** Decimals worth showing for one step of the stored number. */
         public int decimals() {
             double step = op == '/' ? 1.0 / k : (op == '*' ? k : 1);
