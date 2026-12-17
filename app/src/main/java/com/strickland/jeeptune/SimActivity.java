@@ -198,6 +198,9 @@ public final class SimActivity extends Activity {
         Button log = button("Drive log");
         log.setOnClickListener(v -> pickLog());
         head.addView(log, lp(-2, -2, 8, 0));
+        Button fuel = button("Fuel helper");
+        fuel.setOnClickListener(v -> startActivity(new Intent(this, FuelHelperActivity.class)));
+        head.addView(fuel, lp(-2, -2, 8, 0));
         root.addView(head, lp(-1, -2, 0, 12));
 
         LinearLayout body = new LinearLayout(this);

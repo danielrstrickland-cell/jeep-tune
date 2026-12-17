@@ -134,6 +134,27 @@ Use the dyno to compare two files, not as a horsepower figure.
 Code: `SimLog`, `SimReplay`, `SimDyno`, `SimModel` (all the assumptions in one file) in `:core`, tests in `SimTest`; screen `SimActivity`
 with `SimChartView` and `SimMapView` (Canvas, drawn only when data changes).
 
+### Fuel helper (idle and cruise cleanup from your trims)
+
+On the **Simulate** screen, **Fuel helper** reads a Jeep Dash drive log (the last one you loaded there, or tap **Drive log**) and
+suggests Fuel A / Fuel B changes cell by cell from the computer's own trims. Nothing is estimated: the number is the log's
+short-term plus long-term trim (positive = the computer was adding fuel, so the cell was too lean and gets that percent more).
+
+- **Used:** closed-loop samples only. **Left out:** open loop (MAP 85 kPa or more, or wide throttle), fuel cut, engine under 160 F,
+  short-term trim frozen at one value for 8 s or more, throttle/MAP/rpm moving fast, and rows where the trim was only carried forward.
+  The top of the screen says how many seconds went where.
+- Each sample's time is shared over the four cells around it, the way the computer interpolates. A cell needs 4 s to be listed;
+  confidence is **low** under 10 s, **medium** under 25 s, **high** above. Low-confidence cells start unticked. Under 1.5 % is treated as noise.
+- Each pass moves a cell at most **5 %**; if more is wanted it says so, so drive again and repeat.
+- **Lean flags:** a suggestion that takes fuel out is called out, and above 60 kPa it is marked knock-prone (no knock sensor: listen for ping).
+- **Mechanical warning:** if idle trims average 8 % or more off zero (rich idle, low idle vacuum, the cylinder 8 leak), the idle cells start
+  unticked and a warning says to find the cause first; tuning over it would hide it.
+- **Apply** puts the ticked cells in the editor's working copy (same percent in Fuel A and B, undoable there). It never flashes anything.
+  After a flash, reset the learned values so the long-term trims relearn.
+- Only narrowband trims are used. Wide-open throttle is open loop and needs a wideband; a `wb_afr` log column is read but not used yet.
+
+Code: `FuelHelper` in `:core` (tests in `FuelHelperTest`; set `JEEP_DRIVE_LOG` to run it on a real log); screen `FuelHelperActivity`.
+
 ### Tables: help (gestures, pen, tilt, renderer)
 
 **Renderer setting.** The **3D drawn by** button (View, right panel) switches drawing between this app and a web view and remembers the choice. *Native* is the default:
