@@ -60,6 +60,10 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the sep
 - **What can be edited:** every table, curve and scalar in the definition: Spark A/B, After-start spark, Fuel A/B, the retard tables,
   idle spark curves, idle rpm, 3-4 shift, and the scalars (rev limit, rev limit hysteresis, speed constant, and others). Axis breakpoints
   are not editable. A `?` means the definition is not confirmed yet; editing those raises a caution.
+- **Decel fuel cut (scalars):** the computer stops the injectors on a closed-throttle coast once rpm is above idle target plus the
+  *starts* value (stock 1696, so about 2400 rpm) and brings fuel back under idle target plus the *ends* value (stock 502, about
+  1200 rpm). Each has a 0 C end and an 80 C end (a two-point curve; stock has both ends the same, keep them the same). The delay
+  and pulse-width values are listed but their units are not confirmed. Found by disassembly, not yet checked against a coast log.
 - **Opening:** only a file that has the 56041519 part number and passes the computer's own checksum is accepted. The edit in progress is
   saved after every change and picked up again next time (undo history is not kept across restarts).
 - **Selecting:** tap a cell, drag for a block, tap a row or column heading for all of it, tap the top-left corner for the whole table.
@@ -75,6 +79,9 @@ allow-list is untouched), and never writes or edits a `.bin` (editing is the sep
   - *Knock-prone:* any spark raised (danger at 60 kPa MAP and above, caution below), or a retard table pulling less timing.
     The 5.9 has no knock sensor, so nothing pulls timing back by itself.
   - *Lean:* fuel lowered (danger at 60 kPa and above, where wide throttle runs open loop; caution below). Fuel raised is a note.
+  - *Exhaust heat:* Spark A/B pulled in the closed-throttle coast cells (25 kPa and under, 1400 rpm and up; danger when a cell
+    is left under 10 deg), or the decel fuel cut start raised. Both put fire in the exhaust: pops, hotter valves and manifolds,
+    and flame at any exhaust leak. A lowered decel fuel cut end is flagged as a stall risk.
   - Rev limit raised, idle target lowered (stall risk), speed constant changed, and any edit to an unconfirmed (`?`) table.
   - The engine is naturally aspirated, so there are no boost tables to flag. The 60 kPa line is a judgement call, not a factory number.
 - **Export .bin** asks once (listing the changes and flags), fixes the checksum, and saves `jeeptune-edit-<date>-<hash>.bin` plus a

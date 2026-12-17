@@ -75,7 +75,7 @@ public class CalTest {
         T.eq("56041519AE", d.part, "part");
         T.eq(262144, d.imageSize, "size");
         T.eq(15, d.tables.size(), "tables");
-        T.eq(5, d.scalars.size(), "scalars");
+        T.eq(11, d.scalars.size(), "scalars");
         T.eq(0x2868, d.table("sparkA").addr, "addr");
         CalDef.Scale s = d.table("sparkA").scale;
         T.eq("deg", s.unit, "unit");
