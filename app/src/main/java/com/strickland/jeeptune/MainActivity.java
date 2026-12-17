@@ -342,6 +342,7 @@ public final class MainActivity extends Activity {
         acts.addView(hint, lp(-2, -2, 0));
         ((LinearLayout.LayoutParams) hint.getLayoutParams()).leftMargin = dp(12);
         right.addView(acts, lp(-1, -2, 14));
+        Fit.apply(root);
         return root;
     }
 

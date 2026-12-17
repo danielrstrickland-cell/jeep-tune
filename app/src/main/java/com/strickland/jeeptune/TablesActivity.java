@@ -255,7 +255,7 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(14), dp(6), dp(14), dp(6));
+        root.setPadding(dp(16), dp(8), dp(16), dp(8));
 
         LinearLayout head = row();
         Button back = button("‹ Back");
@@ -425,6 +425,7 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         tvInfo.setTypeface(Typeface.MONOSPACE);
         tvInfo.setMinHeight(dp(20));
         root.addView(tvInfo);
+        Fit.apply(root);
         return root;
     }
 

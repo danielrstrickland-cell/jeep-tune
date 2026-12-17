@@ -203,7 +203,8 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         b.setMinimumHeight(dp(40));
         b.setMinWidth(dp(48));
         b.setMinimumWidth(dp(48));
-        b.setPadding(dp(10), 0, dp(10), 0);
+        b.setPadding(dp(12), 0, dp(12), 0);
+        b.setSingleLine(true);
         style(b, false);
         return b;
     }
@@ -243,7 +244,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(14), dp(6), dp(14), dp(8));
+        root.setPadding(dp(16), dp(8), dp(16), dp(8));
 
         LinearLayout head = row();
         Button back = button("‹ Back");
@@ -285,7 +286,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         hs.setHorizontalScrollBarEnabled(false);
         chipRow = row();
         hs.addView(chipRow);
-        root.addView(hs, lp(-1, -2, 0, 6));
+        root.addView(hs, lp(-1, -2, 0, 8));
         HorizontalScrollView hs2 = new HorizontalScrollView(this);
         hs2.setHorizontalScrollBarEnabled(false);
         subRow = row();
@@ -337,7 +338,8 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         bBack.setOnClickListener(v -> apply(CalEdit.Op.STOCK, 0));
         Button[] second = {bSet, bPct, bSmooth, bBack};
         for (int i = 0; i < 4; i++) {
-            r2.addView(second[i], new LinearLayout.LayoutParams(0, -2, i == 0 ? 1.4f : 1));
+            second[i].setPadding(dp(4), 0, dp(4), 0);
+            r2.addView(second[i], new LinearLayout.LayoutParams(0, -2, i == 0 ? 1.3f : i == 1 ? 0.8f : 1));
             if (i > 0) ((LinearLayout.LayoutParams) second[i].getLayoutParams()).leftMargin = dp(6);
         }
         selCard.addView(r1, lp(-1, -2, 0, 8));
@@ -355,11 +357,12 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         cc.addView(changeBox);
         side.addView(cc, lp(-1, -2, 0, 8));
 
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(340), -1);
-        sl.leftMargin = dp(10);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(360), -1);
+        sl.leftMargin = dp(12);
         mid.addView(sideScroll, sl);
         root.addView(mid, lp(-1, 0, 0, 6));
         ((LinearLayout.LayoutParams) mid.getLayoutParams()).weight = 1;
+        Fit.apply(root);
         return root;
     }
 
