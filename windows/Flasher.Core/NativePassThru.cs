@@ -15,6 +15,7 @@ public sealed class NativePassThru : IPassThru, IDisposable
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate uint IoctlFn(uint id, uint ioctl, IntPtr input, IntPtr output);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate uint VersionFn(uint deviceId, IntPtr fw, IntPtr dll, IntPtr api);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate uint LastErrorFn(IntPtr text);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate uint SetVoltageFn(uint deviceId, uint pinNumber, uint voltage);
 
     private readonly IntPtr _lib;
     private readonly OpenFn _open;
@@ -26,6 +27,7 @@ public sealed class NativePassThru : IPassThru, IDisposable
     private readonly IoctlFn _ioctl;
     private readonly VersionFn _version;
     private readonly LastErrorFn _lastError;
+    private readonly SetVoltageFn? _setVoltage;
     private readonly IntPtr _msg = Marshal.AllocHGlobal(J2534.MSG_SIZE);
     private readonly IntPtr _msg2 = Marshal.AllocHGlobal(J2534.MSG_SIZE);
 
@@ -42,10 +44,15 @@ public sealed class NativePassThru : IPassThru, IDisposable
         _ioctl = Fn<IoctlFn>("PassThruIoctl");
         _version = Fn<VersionFn>("PassThruReadVersion");
         _lastError = Fn<LastErrorFn>("PassThruGetLastError");
+        // Optional: a read-only cable need not export this. Looked up now so the write path can report it plainly.
+        _setVoltage = TryFn<SetVoltageFn>("PassThruSetProgrammingVoltage");
     }
 
     private T Fn<T>(string name) where T : Delegate =>
         Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_lib, name));
+
+    private T? TryFn<T>(string name) where T : Delegate =>
+        NativeLibrary.TryGetExport(_lib, name, out IntPtr p) ? Marshal.GetDelegateForFunctionPointer<T>(p) : null;
 
     private void Check(string call, uint code)
     {
@@ -137,6 +144,21 @@ public sealed class NativePassThru : IPassThru, IDisposable
             return sb.ToString();
         }
         finally { Marshal.FreeHGlobal(buf); }
+    }
+
+    public void SetProgrammingVoltage(uint deviceId, uint pinNumber, uint millivolts)
+    {
+        if (_setVoltage == null)
+            throw new PassThruException("PassThruSetProgrammingVoltage", 1,
+                "this cable's driver has no programming-voltage command, so it cannot flash the computer");
+        Check("PassThruSetProgrammingVoltage", _setVoltage(deviceId, pinNumber, millivolts));
+    }
+
+    public uint Reconnect(uint deviceId, uint channelId, uint protocolId, uint flags, uint baud)
+    {
+        Check("PassThruDisconnect", _disconnect(channelId));
+        Check("PassThruConnect", _connect(deviceId, protocolId, flags, baud, out uint ch));
+        return ch;
     }
 
     public void Dispose()

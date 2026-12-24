@@ -95,8 +95,9 @@ GitHub Actions runs `gradle :core:runCoreTests :app:assembleDebug`. Core tests (
 ## Jeep Flasher (Windows, Mongoose cable): help
 
 A small Windows program in `windows/`, separate from the tablet app. It reads the engine computer through a Drew Technologies
-Mongoose SCI cable (any J2534 cable that supports Chrysler SCI should work) and checks the read. **This version only reads.**
-It has no command that erases or changes the engine computer, and it never asks the cable for a programming voltage.
+Mongoose SCI cable (any J2534 cable that supports Chrysler SCI should work), checks the read, and can write the computer back.
+**Writing is gated and, on a real cable, stays locked until its protocol has been confirmed for 56041519AE** (see the Write page
+and "Not proven" below). The read path never asks the cable for a programming voltage.
 
 **Get it.** Each push to a `batch-*` branch builds `JeepFlasher.exe` (GitHub > Actions > "Build Jeep Flasher (Windows)" > the run >
 Artifacts > JeepFlasher). One file, nothing to install. Windows 10 or 11. It is a 32-bit program on purpose, because the cable's
@@ -122,11 +123,25 @@ Key ON, engine OFF. Laptop on its charger; a battery charger on the Jeep is a go
    whether the top quarter is blank. **Compare with a file...** lists differing bytes against any .bin.
    A read counts as verified when it equals the stock backup, or when **Read again to confirm** gives a second full read that matches
    the first byte for byte.
-6. **Write (locked).** A page that explains writing is not in this version.
+6. **Write.** Choose the image to write; the page shows the checks and will not arm until they all pass: the computer plugged in
+   has a verified backup, the image's part number matches it, the image passes the checksum, the battery is healthy, and you type
+   `WRITE <part number>`. It also shows how many bytes the image changes vs the backup. When armed, the write enters bootstrap,
+   unlocks, uploads the worker kernel, erases, writes all 256 KB in blocks (a `.journal` lets an interrupted write resume), then
+   reads the whole flash back and proves it matches byte for byte. **On a real cable it stays blocked while any protocol value is
+   unconfirmed** — so today it runs only against the simulated computer in the tests. First real write is planned for the spare
+   computer with a stock image.
 
-**Not proven until the cable is here:** that this Mongoose's driver talks SCI at 7812.5 baud the way the program expects, how the
-answer bytes arrive through it (the link test handles three forms and logs anything else), and the real read speed.
+**Not proven until the cable is here (read):** that this Mongoose's driver talks SCI at 7812.5 baud the way the program expects,
+how the answer bytes arrive through it (the link test handles three forms and logs anything else), and the real read speed.
 
-**For developers.** `windows/Flasher.Core` holds the logic (no UI), `windows/Flasher.Tests` runs it against a simulated cable and
-engine computer: `dotnet run --project windows/Flasher.Tests`. Set `JEEP_STOCK_BIN` to the real stock file to test against it
-(the read must come back with the stock SHA-256). Never commit a .bin.
+**Not confirmed for 56041519AE (write) — these are placeholders from the SBEC3/ChryslerScanner reference, all in
+`Flasher.Core/SciProgramming.cs`, and each blocks a real write until checked against a real bootstrap-mode capture:** the
+bootstrap entry (voltages, hello/ping/pong, baud), the seed/key unlock, the RAM worker kernel (binary + its load/run commands, and
+the kernel is not in this repo), and the erase/write/read-back worker commands. Passing the simulated tests is **not** a
+confirmation — the simulator was built from the same guesses.
+
+**For developers.** `windows/Flasher.Core` holds the logic (no UI): read path (`Pcm`, `ReadJob`, `ImageCheck`) and write path
+(`ProgProtocol` holds every unconfirmed value and its confirm flag, `SciProgrammer` the transport, `WriteGate`/`WriteJob` the
+safety gates and orchestration). `windows/Flasher.Tests` runs it all against a simulated cable and computer, including a full
+write + read-back round-trip and an interrupt-and-resume: `dotnet run --project windows/Flasher.Tests`. Set `JEEP_STOCK_BIN` to the
+real stock file to test against it. Never commit a .bin or the worker kernel.

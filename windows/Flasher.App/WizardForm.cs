@@ -24,6 +24,11 @@ public sealed class WizardForm : Form
     private byte[]? _image;
     private string _imagePath = "";
     private bool _secondReadMatches, _secondPending;
+    private bool _backupVerified;
+    private double _lastVolts;
+    private byte[]? _writeImage;
+    private string _writeImagePath = "";
+    private readonly ProgProtocol _proto = new();
     private CancellationTokenSource? _stop;
     private bool _busy;
     private readonly StringBuilder _log = new();
@@ -39,6 +44,10 @@ public sealed class WizardForm : Form
     private readonly Button _startStop = new();
     private readonly TextBox _verify = new();
     private readonly Button _compare = new(), _readAgain = new();
+    private readonly Label _writeFile = new(), _writeStatus = new();
+    private readonly TextBox _writeChecks = new(), _confirm = new();
+    private readonly Button _pickWrite = new(), _writeBtn = new();
+    private readonly ProgressBar _writeBar = new();
 
     private sealed record Page(string Title, string Subtitle, Panel Panel, bool Welcome = false);
 
@@ -104,7 +113,7 @@ public sealed class WizardForm : Form
         float k = DeviceDpi / 96f;
         e.Graphics.DrawString("Jeep\nFlasher", big, Brushes.White, 14 * k, 18 * k);
         e.Graphics.DrawString("JTEC engine computer\nread and verify", Font, Brushes.White, 16 * k, 84 * k);
-        e.Graphics.DrawString("Read-only version", Font, Brushes.White, 16 * k, r.Height - 28 * k);
+        e.Graphics.DrawString("Read \u00b7 verify \u00b7 write", Font, Brushes.White, 16 * k, r.Height - 28 * k);
     }
 
     private static void Btn(Button b, string text, int x, int y, EventHandler click)
@@ -146,7 +155,8 @@ public sealed class WizardForm : Form
                 + "  \u2022  Plug the cable into the laptop and the Jeep.\n"
                 + "  \u2022  Key ON, engine OFF. Laptop on its charger.\n"
                 + "  \u2022  A battery charger on the Jeep is a good idea: the read takes a while.", 16, 122, 360, 100);
-        Para(p, "This version only reads. It cannot change anything in the engine computer.", 16, 232, 360, 30);
+        Para(p, "Reading and verifying work now. Writing is built and gated: it stays locked until a verified backup "
+                + "exists and its protocol has been confirmed for this computer on the real cable.", 16, 232, 360, 44);
         Para(p, "To continue, click Next.", 16, 320, 360, 16);
         _pages.Add(new Page("", "", p, true));
         Controls.Add(p);
@@ -217,18 +227,33 @@ public sealed class WizardForm : Form
         p.Controls.AddRange(new Control[] { _compare, _readAgain });
         AddBody(p, "Verify the Read", "The file is checked against your stock backup and the computer's own checksum.");
 
-        // 6 write (locked)
+        // 6 write (gated)
         p = NewPanel();
-        Para(p, "Writing to the engine computer is not part of this version.", 40, 16, 480, 16).Font = new Font(Font, FontStyle.Bold);
-        Para(p, "Nothing in this program can erase or change the engine computer. It has no command for it.\n\n"
-                + "When writing is added it will need, every time:\n\n"
-                + "  \u2022  a verified backup of the computer that is plugged in,\n"
-                + "  \u2022  a file that passes the checksum,\n"
-                + "  \u2022  healthy battery voltage,\n"
-                + "  \u2022  and your typed go-ahead.\n\n"
-                + "The first write is planned for the spare computer, using the stock file.", 40, 44, 480, 170);
-        Para(p, "Click Finish to close the wizard.", 40, 250, 480, 16);
-        AddBody(p, "Write (Locked)", "Not available. This version only reads and verifies.");
+        Btn(_pickWrite, "Choose &image...", 40, 12, (_, _) => PickWriteImage());
+        _pickWrite.Width = 120;
+        _writeFile.SetBounds(168, 15, 352, 16);
+        p.Controls.Add(_pickWrite);
+        p.Controls.Add(_writeFile);
+        _writeChecks.SetBounds(40, 40, 480, 150);
+        _writeChecks.Multiline = true;
+        _writeChecks.ReadOnly = true;
+        _writeChecks.ScrollBars = ScrollBars.Vertical;
+        _writeChecks.Font = new Font("Courier New", 8.25f);
+        _writeChecks.BackColor = SystemColors.Window;
+        p.Controls.Add(_writeChecks);
+        Para(p, "To arm, type:  WRITE <part number>", 40, 196, 300, 16);
+        _confirm.SetBounds(40, 214, 200, 21);
+        _confirm.TextChanged += (_, _) => RefreshWriteChecks();
+        p.Controls.Add(_confirm);
+        Btn(_writeBtn, "&Write", 250, 213, (_, _) => { if (_busy) _stop?.Cancel(); else StartWrite(); });
+        _writeBtn.Enabled = false;
+        p.Controls.Add(_writeBtn);
+        _writeBar.SetBounds(40, 246, 480, 18);
+        _writeBar.Maximum = Pcm.FlashSize;
+        p.Controls.Add(_writeBar);
+        _writeStatus.SetBounds(40, 270, 480, 16);
+        p.Controls.Add(_writeStatus);
+        AddBody(p, "Write the Engine Computer", "Erases and rewrites all 256 KB, then reads it back to prove it took.");
     }
 
     private void AddBody(Panel p, string title, string subtitle)
@@ -247,6 +272,7 @@ public sealed class WizardForm : Form
         _title.Text = pg.Title;
         _subtitle.Text = pg.Subtitle;
         _next.Text = i == _pages.Count - 1 ? "Finish" : "&Next >";
+        if (i == 5) RefreshWriteChecks();
         UpdateButtons();
     }
 
@@ -284,6 +310,7 @@ public sealed class WizardForm : Form
         if (dir > 0 && to == 2) StartLinkTest();
         if (dir > 0 && to == 3) PrepareRead();
         if (dir > 0 && to == 4) ShowVerify(null);
+        if (dir > 0 && to == 5) PrepareWrite();
     }
 
     // ---------- cable list
@@ -344,6 +371,7 @@ public sealed class WizardForm : Form
                 _sci = new SciChannel(_native, protocol) { Trace = Log };
                 _sci.Open();
                 double volts = _sci.BatteryVolts();
+                _lastVolts = volts;
                 Log($"battery {volts:0.0} V");
                 var pcm = new Pcm(_sci);
                 byte[] part = pcm.LinkTest();
@@ -365,7 +393,7 @@ public sealed class WizardForm : Form
             {
                 // A fresh connection may be a different computer: an earlier read no longer counts.
                 _image = null;
-                _secondReadMatches = _secondPending = false;
+                _secondReadMatches = _secondPending = _backupVerified = false;
                 _startStop.Enabled = true;
                 _busy = false;
                 _linkStatus.Text = status;
@@ -497,6 +525,8 @@ public sealed class WizardForm : Form
     {
         if (_image == null) return;
         ImageCheck c = ImageCheck.Of(_image);
+        // A read counts as a backup of the plugged-in computer when it equals stock or two full reads matched.
+        _backupVerified = c.IsStock || _secondReadMatches;
         var sb = new StringBuilder();
         void Line(string s = "") => sb.Append(s).Append("\r\n");
         Line("File: " + _imagePath);
@@ -532,11 +562,146 @@ public sealed class WizardForm : Form
             : $"Compare: {n:N0} bytes differ from {name}. First at: {string.Join(", ", first.Take(8).Select(a => "0x" + a.ToString("X5")))}");
     }
 
+    // ---------- write
+
+    private void PrepareWrite()
+    {
+        _writeBar.Value = 0;
+        _writeStatus.Text = "";
+        RefreshWriteChecks();
+    }
+
+    private void PickWriteImage()
+    {
+        using var dlg = new OpenFileDialog { Filter = "Flash image|*.bin|All files|*.*" };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(dlg.FileName);
+            _writeImage = bytes;
+            _writeImagePath = dlg.FileName;
+        }
+        catch (IOException ex) { _writeStatus.Text = "Could not read the file: " + ex.Message; }
+        RefreshWriteChecks();
+    }
+
+    private string ConfirmPhrase() => "WRITE " + (_part.Length > 0 ? _part : "?");
+
+    private WriteReadiness? BuildReadiness()
+    {
+        if (_writeImage == null || _part.Length == 0) return null;
+        return new WriteReadiness
+        {
+            Image = _writeImage,
+            ConnectedPart = _part,
+            BackupVerified = _backupVerified,
+            BackupPart = _backupVerified ? _part : "",
+            BatteryVolts = _lastVolts,
+            OperatorConfirmed = _confirm.Text.Trim().Equals(ConfirmPhrase(), StringComparison.OrdinalIgnoreCase),
+            RealCable = true,
+            Protocol = _proto,
+        };
+    }
+
+    private void RefreshWriteChecks()
+    {
+        _writeFile.Text = _writeImage == null ? "(no image chosen)" : _writeImagePath;
+        var sb = new StringBuilder();
+        void L(string s = "") => sb.Append(s).Append("\r\n");
+
+        L("Computer plugged in:   " + (_part.Length > 0 ? _part : "not identified - go back and connect"));
+        L("Verified backup of it: " + (_backupVerified ? "yes" : "NO - read it twice (or match stock) first"));
+        L($"Battery:               {_lastVolts:0.0} V");
+        if (_writeImage != null)
+        {
+            ImageCheck c = ImageCheck.Of(_writeImage);
+            string csum = !c.SizeOk ? "wrong size" : c.ChecksumRuleKnown ? (c.ChecksumOk ? "OK" : "FAILS") : "rule unproven for this part";
+            L($"Image:                 part {c.PartNumber}, checksum {csum}");
+            if (_image != null && c.SizeOk)
+            {
+                var (n, first) = ImageCheck.Diff(_image, _writeImage);
+                L($"Changes vs the backup: {n:N0} bytes" + (n > 0 ? $" (first 0x{first[0]:X5})" : ""));
+            }
+        }
+        L();
+
+        WriteReadiness? r = BuildReadiness();
+        if (r == null) L("Choose the image you want to write.");
+        else
+        {
+            var blockers = WriteGate.Blockers(r);
+            if (blockers.Count == 0) L("READY. Writing erases and rewrites the whole computer, then reads it back to check.");
+            else { L("Blocked until:"); foreach (string b in blockers) L("  - " + b); }
+        }
+        if (!_proto.AllConfirmed)
+        {
+            L();
+            L("The write protocol is NOT confirmed for 56041519AE, so a real write stays blocked.");
+            L("Still a guess (needs a real bootstrap-mode capture):");
+            foreach (string u in _proto.Unconfirmed()) L("  - " + u);
+        }
+        _writeChecks.Text = sb.ToString();
+
+        _writeBtn.Text = _busy ? "&Stop" : "&Write";
+        _writeBtn.Enabled = _busy || (!_busy && r != null && WriteGate.CanWrite(r));
+        _pickWrite.Enabled = !_busy;
+        _confirm.Enabled = !_busy;
+    }
+
+    private void StartWrite()
+    {
+        WriteReadiness? r = BuildReadiness();
+        if (r == null || !WriteGate.CanWrite(r)) { RefreshWriteChecks(); return; }
+        if (_pcm == null || _sci == null) { _writeStatus.Text = "Connect to the computer first."; return; }
+        if (MessageBox.Show(this, $"Erase and rewrite {_part} with\n{_writeImagePath}\n\nThis cannot be undone.",
+                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+
+        byte[] image = _writeImage!;
+        SciChannel sci = _sci;
+        string journal = Path.Combine(Folder(), $"pcm-{_part}-write.journal");
+        var job = new WriteJob(new SciProgrammer(sci, _proto), _proto, image, journal);
+        _busy = true;
+        _stop = new CancellationTokenSource();
+        CancellationToken token = _stop.Token;
+        UpdateButtons();
+        RefreshWriteChecks();
+        Log($"WRITE started: {_writeImagePath} -> {_part}");
+        Task.Run(() =>
+        {
+            string status;
+            try
+            {
+                job.Run(
+                    () => (bool)Invoke(new Func<bool>(() =>
+                        MessageBox.Show(this, "Turn the ignition ON (engine OFF), then click OK.",
+                            Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK)),
+                    (step, msg) => { Log($"{step}: {msg}"); BeginInvoke(() => _writeStatus.Text = msg); },
+                    done => BeginInvoke(() => _writeBar.Value = Math.Min(done, _writeBar.Maximum)),
+                    token);
+                status = "Write verified: the computer now holds this image, byte for byte.";
+                Log("WRITE verified");
+            }
+            catch (OperationCanceledException) { status = "Write stopped. The flash is part-written; re-run to finish."; Log("WRITE stopped"); }
+            catch (Exception e) when (e is ProgrammerException or PassThruException or LinkException or IOException)
+            {
+                status = "Write did not finish: " + e.Message;
+                Log("WRITE failed: " + e.Message);
+            }
+            BeginInvoke(() =>
+            {
+                _busy = false;
+                _writeStatus.Text = status;
+                UpdateButtons();
+                RefreshWriteChecks();
+            });
+        });
+    }
+
     private void OnClosing(object? sender, FormClosingEventArgs e)
     {
         if (_busy && _stop != null)
         {
-            if (MessageBox.Show(this, "A read is running. Stop it and close? What was read is kept.", Text,
+            if (MessageBox.Show(this, "A read or write is running. Stop it and close?", Text,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { e.Cancel = true; return; }
             _stop.Cancel();
         }

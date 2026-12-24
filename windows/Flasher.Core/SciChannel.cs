@@ -49,13 +49,33 @@ public sealed class SciChannel : IDisposable
 
     public void ClearRx() => _pt.ClearRx(_channel);
 
+    /// <summary>OBD pin this channel's bootstrap/flash voltage goes on: 6 for SCI A, 12 for SCI B.</summary>
+    public uint ProgPin => _protocol == J2534.SCI_A_ENGINE ? J2534.PROG_PIN_SCI_A : J2534.PROG_PIN_SCI_B;
+
+    /// <summary>Puts a programming voltage on the SCI-RX pin (millivolts), or removes it with <see cref="J2534.VOLTAGE_OFF"/>.</summary>
+    public void SetProgrammingVoltage(uint millivolts)
+    {
+        _pt.SetProgrammingVoltage(_device, ProgPin, millivolts);
+        Trace?.Invoke(millivolts == J2534.VOLTAGE_OFF ? "programming voltage OFF" : $"programming voltage {millivolts / 1000.0:0.0} V on pin {ProgPin}");
+    }
+
+    /// <summary>Reopens the channel at a new speed (the bootstrap loader runs at 62500 baud, not 7812.5).</summary>
+    public void Reconnect(uint baud)
+    {
+        _channel = _pt.Reconnect(_device, _channel, _protocol, 0, baud);
+        Baud = baud;
+        _pt.StartPassAllFilter(_channel, _protocol);
+        _pt.ClearRx(_channel);
+        Trace?.Invoke($"SCI reconnected at {baud} baud");
+    }
+
     /// <summary>
     /// Sends the bytes, then collects answer bytes. Stops when <paramref name="expect"/> bytes are in, when the line has
     /// been quiet for <paramref name="quietMs"/> after at least one byte (0 = don't use), or at the timeout.
     /// </summary>
     public byte[] Transact(byte[] tx, int expect, int timeoutMs, int quietMs = 0)
     {
-        _pt.Write(_channel, _protocol, tx, 0, 200);
+        if (tx.Length > 0) _pt.Write(_channel, _protocol, tx, 0, 200);   // empty tx = listen only (polling)
         var rx = new List<byte>(expect > 0 ? expect : 16);
         var total = Stopwatch.StartNew();
         var quiet = Stopwatch.StartNew();

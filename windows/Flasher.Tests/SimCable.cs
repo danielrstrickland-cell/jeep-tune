@@ -41,6 +41,10 @@ sealed class SimCable(byte[] rom) : IPassThru
     public uint ReadVbatt(uint d) { Calls.Add("Vbatt"); return Millivolts; }
     public string Version(uint d) => "sim 1.0";
 
+    // Read-only cable: the programming calls must never be reached on the read path.
+    public void SetProgrammingVoltage(uint d, uint pin, uint mv) => throw new InvalidOperationException("read-only sim has no programming voltage");
+    public uint Reconnect(uint d, uint c, uint protocol, uint flags, uint baud) => throw new InvalidOperationException("read-only sim does not reconnect");
+
     public void Write(uint c, uint protocol, byte[] data, uint txFlags, uint timeoutMs)
     {
         if (!_connected) throw new PassThruException("PassThruWriteMsgs", 0x02, "");

@@ -171,5 +171,127 @@ try
 }
 finally { Directory.Delete(dir, true); }
 
+// =======================================================================================
+//  WRITE SIDE
+// =======================================================================================
+
+// A good image to write: the stock rom passes the checksum and reads as part 56041519.
+byte[] good = (byte[])rom.Clone();
+const string Part = "56041519";
+
+ProgProtocol Confirmed()
+{
+    var p = new ProgProtocol { Kernel = new byte[512] };
+    p.BootstrapConfirmed = p.SeedKeyConfirmed = p.KernelConfirmed = p.WorkersConfirmed = true;
+    return p;
+}
+
+var baseReady = new WriteReadiness
+{
+    Image = good, ConnectedPart = Part, BackupVerified = true, BackupPart = Part,
+    BatteryVolts = 12.6, OperatorConfirmed = true, RealCable = false, Protocol = new ProgProtocol(),
+};
+
+// --- the gate
+{
+    Check(WriteGate.CanWrite(baseReady), "a complete sim request is allowed");
+
+    Check(Blocked(baseReady with { BackupVerified = false }, "backup"), "no backup blocks");
+    Check(Blocked(baseReady with { BackupPart = "56040000" }, "backup is of part"), "backup of the wrong computer blocks");
+    Check(Blocked(baseReady with { ConnectedPart = "56040000" }, "image is for part"), "part mismatch blocks");
+    Check(Blocked(baseReady with { BatteryVolts = 11.0 }, "Battery"), "low battery blocks");
+    Check(Blocked(baseReady with { OperatorConfirmed = false }, "go-ahead"), "no go-ahead blocks");
+
+    byte[] badImg = (byte[])good.Clone();
+    badImg[0x286B] ^= 0x01;   // a changed code byte with the checksum left wrong
+    Check(Blocked(baseReady with { Image = badImg }, "checksum"), "checksum failure blocks");
+    Check(Blocked(baseReady with { Image = new byte[100] }, "bytes, not"), "wrong-size image blocks");
+
+    // Real cable: unconfirmed values block, and confirming them clears that one blocker.
+    Check(Blocked(baseReady with { RealCable = true }, "unconfirmed for 56041519AE"), "real cable with guesses is blocked");
+    Check(WriteGate.CanWrite(baseReady with { RealCable = true, Protocol = Confirmed() }),
+        "real cable allowed only once every value is confirmed");
+}
+
+string wdir = Path.Combine(Path.GetTempPath(), "jeepflasher-wtest-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(wdir);
+try
+{
+    var proto = new ProgProtocol();   // flags false: fine for the sim programmer, which never claims to be real
+
+    // --- WriteJob end to end against the sim computer
+    {
+        byte[] flash = new byte[Pcm.FlashSize];   // starts as a different image (all zero)
+        var sp = new SimProgrammer(flash, proto);
+        string journal = Path.Combine(wdir, "a.journal");
+        var job = new WriteJob(sp, proto, good, journal);
+        int last = -1;
+        job.Run(() => true, (_, _) => { }, d => last = d, default);
+        Check(sp.Entered && sp.Erased, "sim entered and erased");
+        Check(flash.AsSpan().SequenceEqual(good), "the computer now holds the image");
+        Check(last == Pcm.FlashSize, "progress reached 100%");
+        Check(!File.Exists(journal), "journal cleared after a verified write");
+    }
+
+    // --- interruption then resume
+    {
+        byte[] flash = new byte[Pcm.FlashSize];
+        string journal = Path.Combine(wdir, "b.journal");
+        var sp1 = new SimProgrammer(flash, proto) { FailWriteAfterBlocks = 300 };
+        var job1 = new WriteJob(sp1, proto, good, journal);
+        Throws<ProgrammerException>(() => job1.Run(() => true, (_, _) => { }, _ => { }, default), "write interrupted");
+        int done = new WriteJob(sp1, proto, good, journal).Resumable();
+        Check(done == 300 * sp1.BlockSize, $"journal remembers {done} bytes burned");
+
+        var sp2 = new SimProgrammer(flash, proto) { Erased = true };   // the flash is still physically erased
+        new WriteJob(sp2, proto, good, journal).Run(() => true, (_, _) => { }, _ => { }, default);
+        Check(flash.AsSpan().SequenceEqual(good), "resumed write finishes the image");
+        Check(!File.Exists(journal), "journal cleared after the resumed write verifies");
+    }
+
+    // --- read-back catches a bad byte
+    {
+        byte[] flash = new byte[Pcm.FlashSize];
+        var sp = new SimProgrammer(flash, proto) { CorruptAt = 0x1234 };
+        var e = Throws<ProgrammerException>(
+            () => new WriteJob(sp, proto, good, Path.Combine(wdir, "c.journal")).Run(() => true, (_, _) => { }, _ => { }, default),
+            "read-back mismatch throws");
+        Check(e != null && e.Message.Contains("Read-back DIFFERS"), "the mismatch is reported");
+    }
+
+    // --- the real transport (SciProgrammer) driven byte for byte through the wire protocol
+    {
+        var pc = Confirmed();
+        byte[] flash = new byte[Pcm.FlashSize];
+        var cable = new ProgCable(flash, pc);
+        var sci = new SciChannel(cable);
+        sci.Open();
+        var prog = new SciProgrammer(sci, pc);
+        new WriteJob(prog, pc, good, Path.Combine(wdir, "d.journal")).Run(() => true, (_, _) => { }, _ => { }, default);
+        Check(flash.AsSpan().SequenceEqual(good), "real transport writes the image over the wire");
+        Check(cable.Events.Contains($"volts {pc.BootstrapMillivolts} pin 6"), "put bootstrap voltage on pin 6");
+        Check(cable.Events.Contains("reconnect 62500"), "reconnected at the bootstrap baud");
+        Check(cable.Events.Contains($"volts {pc.FlashMillivolts} pin 6"), "raised to flash voltage");
+        Check(cable.Events.Contains("volts off"), "voltage removed");
+    }
+
+    // --- SciProgrammer refuses a real write while any value is a guess
+    {
+        var pc = new ProgProtocol { Kernel = new byte[16] };   // flags false
+        var cable = new ProgCable(new byte[Pcm.FlashSize], pc);
+        var sci = new SciChannel(cable);
+        sci.Open();
+        var prog = new SciProgrammer(sci, pc);
+        var e = Throws<ProgrammerException>(() => prog.Enter(() => true, (_, _) => { }), "unconfirmed real write refused");
+        Check(e != null && e.Message.Contains("not yet confirmed"), "refusal names the unconfirmed values");
+        Check(cable.Events.Count == 0, "nothing was sent to the cable");
+    }
+}
+finally { Directory.Delete(wdir, true); }
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
+
+// local helper for the write tests
+bool Blocked(WriteReadiness r, string needle) =>
+    WriteGate.Blockers(r).Any(x => x.Contains(needle, StringComparison.OrdinalIgnoreCase));
