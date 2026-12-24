@@ -452,6 +452,13 @@ public sealed class WizardForm : Form
     {
         if (_busy) { _stop?.Cancel(); return; }
         if (_pcm == null) return;
+        // Low-battery warning: a long read can be interrupted if the Jeep's voltage sags. It resumes, not restarts,
+        // but a charger gives a clean run. Healthy key-on is ~12.4-12.6 V; warn below 12.2 V.
+        if (_lastVolts > 0 && _lastVolts < 12.2
+            && MessageBox.Show(this,
+                $"The Jeep battery read {_lastVolts:0.0} V, which is low.\n\nA full read takes a while. If the voltage sags it can interrupt the read \u2014 it will resume where it stopped, not start over, but a charger on the Jeep gives a clean run.\n\nStart the read anyway?",
+                "Low Jeep battery", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.No)
+            return;
         Pcm pcm = _pcm;
         string path = second ? PickPath("check") : _imagePath;
         if (second) { _readFile.Text = path; }

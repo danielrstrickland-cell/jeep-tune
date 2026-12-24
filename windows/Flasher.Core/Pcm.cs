@@ -21,7 +21,8 @@ public sealed class Pcm(SciChannel sci)
 {
     public const int FlashSize = 0x40000;
     public const int PartNumberAddr = 0x273F;
-    private const int TimeoutMs = 400;
+    // Per-byte read timeout. Generous for slow hosts/links: observed round trips on a Pentium-M host were ~0.8 s.
+    private const int TimeoutMs = 1200;
 
     public AnswerShape? Shape { get; private set; }
 
@@ -70,7 +71,7 @@ public sealed class Pcm(SciChannel sci)
         AnswerShape shape = Shape ?? throw new InvalidOperationException("run the link test first");
         for (int attempt = 0; attempt < 3; attempt++)
         {
-            if (attempt > 0) { Thread.Sleep(50); sci.ClearRx(); }
+            if (attempt > 0) { Thread.Sleep(100); sci.ClearRx(); }
             int v = ReadOnce(addr, shape);
             if (v >= 0) return (byte)v;
         }
@@ -85,7 +86,7 @@ public sealed class Pcm(SciChannel sci)
     {
         Shape = null;
         // Listen until the line goes quiet, so the true answer shape shows in the trace whatever it is.
-        byte[] first = sci.Transact(Request(PartNumberAddr), 0, 600, 60);
+        byte[] first = sci.Transact(Request(PartNumberAddr), 0, 1500, 120);
         AnswerShape[] order =
             Parse(first, PartNumberAddr, AnswerShape.Echo) >= 0 ? new[] { AnswerShape.Echo, AnswerShape.ByteByByte }
             : Parse(first, PartNumberAddr, AnswerShape.AddressOnly) >= 0 ? new[] { AnswerShape.AddressOnly, AnswerShape.ByteByByte }

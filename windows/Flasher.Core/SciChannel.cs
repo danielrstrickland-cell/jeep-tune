@@ -8,6 +8,10 @@ namespace JeepFlasher.Core;
 /// </summary>
 public sealed class SciChannel : IDisposable
 {
+    // PassThruWriteMsgs timeout. Generous on purpose: on a slow host (e.g. a Pentium-M laptop) the driver can
+    // need far longer than the on-wire time to queue a short SCI message, and a tight value returns ERR_TIMEOUT (0x09).
+    private const uint WriteTimeoutMs = 2000;
+
     private readonly IPassThru _pt;
     private readonly uint _protocol;
     private uint _device, _channel;
@@ -75,7 +79,7 @@ public sealed class SciChannel : IDisposable
     /// </summary>
     public byte[] Transact(byte[] tx, int expect, int timeoutMs, int quietMs = 0)
     {
-        if (tx.Length > 0) _pt.Write(_channel, _protocol, tx, 0, 200);   // empty tx = listen only (polling)
+        if (tx.Length > 0) _pt.Write(_channel, _protocol, tx, 0, WriteTimeoutMs);   // empty tx = listen only (polling)
         var rx = new List<byte>(expect > 0 ? expect : 16);
         var total = Stopwatch.StartNew();
         var quiet = Stopwatch.StartNew();
