@@ -25,8 +25,8 @@ jobs:
       - name: Build the wizard (one 32-bit exe, Windows 10/11)
         run: dotnet publish windows/Flasher.App -c Release -f net8.0-windows -o out
 
-      - name: Build the Windows 7 wizard (.NET Framework 4.8)
-        run: dotnet publish windows/Flasher.App -c Release -f net48 -o out-win7
+      - name: Build the Windows 7 wizard (.NET Framework 4.6)
+        run: dotnet publish windows/Flasher.App -c Release -f net46 -o out-win7
 
       - name: Save a picture of every wizard page
         run: |

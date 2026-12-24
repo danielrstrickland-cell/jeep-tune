@@ -99,7 +99,9 @@ public sealed class SciProgrammer(SciChannel sci, ProgProtocol p) : IProgrammer
         var tx = new byte[] { p.ReadCommand, B2(addr), B1(addr), B0(addr), (byte)(length >> 8), (byte)length };
         byte[] rx = Exact(tx, 1 + length, ReadMs, $"read-back at 0x{addr:X5}");
         if (rx[0] != p.ReadAck) throw new ProgrammerException($"read-back at 0x{addr:X5}: bad ack 0x{rx[0]:X2}");
-        return rx[1..];
+        var body = new byte[rx.Length - 1];
+        Array.Copy(rx, 1, body, 0, body.Length);
+        return body;
     }
 
     public void Leave()
@@ -138,7 +140,10 @@ public sealed class SciProgrammer(SciChannel sci, ProgProtocol p) : IProgrammer
         byte[] rx = sci.Transact(tx, expect, timeoutMs);
         if (rx.Length < expect)
             throw new ProgrammerException($"{what}: expected {expect} bytes, got {(rx.Length == 0 ? "nothing" : SciChannel.Hex(rx))}");
-        return rx.Length == expect ? rx : rx[..expect];
+        if (rx.Length == expect) return rx;
+        var trimmed = new byte[expect];
+        Array.Copy(rx, 0, trimmed, 0, expect);
+        return trimmed;
     }
 
     private static byte[] Addr(byte cmd, int addr) => new[] { cmd, B2(addr), B1(addr), B0(addr) };

@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- net8.0-windows is the primary target; net48 is the Windows 7 build (for a Win7 VM). -->
-    <TargetFrameworks>net8.0-windows;net48</TargetFrameworks>
+    <!-- net8.0-windows is the primary target; net46 is the old-laptop build (Windows Vista SP2 / Windows 7 SP1). -->
+    <TargetFrameworks>net8.0-windows;net46</TargetFrameworks>
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
@@ -30,8 +30,12 @@
     <ProjectReference Include="..\Flasher.Core\Flasher.Core.csproj" />
   </ItemGroup>
 
-  <!-- net48 (Windows 7): needs the C#-12 polyfills for the record/init syntax in this project. -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+  <!-- net46 (Vista SP2 / Win7 SP1): C#-12 + Index/Range polyfills for this project's record/slice syntax,
+       plus the reference assemblies (incl. System.Windows.Forms) so it builds without the 4.6 dev pack. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net46'">
+    <PackageReference Include="System.Memory" Version="4.5.5" />
+    <PackageReference Include="System.ValueTuple" Version="4.5.0" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Compile Include="..\Polyfills.cs" Link="Polyfills.cs" />
   </ItemGroup>
 </Project>

@@ -323,7 +323,7 @@ public sealed class WizardForm : Form
         catch (Exception e) { found = new(); Log("driver list: " + e.Message); }
         foreach (Driver d in found) _drivers.Items.Add(d);
         if (found.Count == 0) _drivers.Items.Add("(no J2534 cable driver is installed)");
-        int pick = found.FindIndex(d => d.Name.Contains("Mongoose", StringComparison.OrdinalIgnoreCase));
+        int pick = found.FindIndex(d => d.Name.IndexOf("Mongoose", StringComparison.OrdinalIgnoreCase) >= 0);
         if (pick < 0 && found.Count == 1) pick = 0;
         _drivers.SelectedIndexChanged -= DriverPicked;
         _drivers.SelectedIndexChanged += DriverPicked;

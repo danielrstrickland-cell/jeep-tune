@@ -154,7 +154,7 @@ public sealed class WriteJob(IProgrammer prog, ProgProtocol protocol, byte[] ima
             if (!File.Exists(journalPath)) return (Phase.None, 0);
             string[] parts = File.ReadAllText(journalPath).Trim().Split(' ');
             if (parts.Length == 2 && Enum.TryParse(parts[0], out Phase ph) && int.TryParse(parts[1], out int done))
-                return (ph, Math.Clamp(done, 0, Pcm.FlashSize));
+                return (ph, Compat.Clamp(done, 0, Pcm.FlashSize));
         }
         catch (Exception e) when (e is IOException or FormatException) { }
         return (Phase.None, 0);

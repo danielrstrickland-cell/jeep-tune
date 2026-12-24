@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- net8.0 is the primary target; net48 is the Windows 7 build (for a Win7 VM). -->
-    <TargetFrameworks>net8.0;net48</TargetFrameworks>
+    <!-- net8.0 is the primary target; net46 is the old-laptop build (Windows Vista SP2 / Windows 7 SP1 —
+         4.6 is the last .NET Framework that installs on Vista, and a net46 app also runs on Win7). -->
+    <TargetFrameworks>net8.0;net46</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>12</LangVersion>
@@ -13,11 +14,12 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
-  <!-- net48 (Windows 7): Span via System.Memory, C#-12 polyfills, and reference assemblies so it
-       builds even on a runner without the 4.8 developer pack. Warnings-as-errors is off here only
-       because the net48 BCL lacks nullable annotations; net8.0 above is the real gate. -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+  <!-- net46 (Vista SP2 / Win7 SP1): Span/AsSpan via System.Memory, C#-12 + Index/Range polyfills, and the
+       reference assemblies so it builds on a runner without the 4.6 developer pack. Warnings-as-errors is
+       off here only because the net46 BCL lacks nullable annotations; net8.0 above is the real gate. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net46'">
     <PackageReference Include="System.Memory" Version="4.5.5" />
+    <PackageReference Include="System.ValueTuple" Version="4.5.0" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Compile Include="..\Polyfills.cs" Link="Polyfills.cs" />
   </ItemGroup>

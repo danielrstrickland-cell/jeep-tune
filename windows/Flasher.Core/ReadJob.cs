@@ -26,7 +26,7 @@ public sealed class ReadJob(Pcm pcm, string path)
         byte[] img = new byte[Pcm.FlashSize];
         if (start > 0)
         {
-            using (var f = File.OpenRead(PartPath)) f.ReadExactly(img, 0, start);
+            using (var f = File.OpenRead(PartPath)) Compat.ReadExactly(f, img, 0, start);
             // Same computer as before? The last saved bytes must read back the same.
             for (int a = start - Overlap; a < start; a++)
                 if (pcm.ReadByte(a) != img[a])
@@ -46,7 +46,7 @@ public sealed class ReadJob(Pcm pcm, string path)
                 progress?.Invoke(a + Chunk);
             }
         }
-        File.Move(PartPath, path, true);
+        Compat.MoveReplace(PartPath, path);
         return img;
     }
 }
