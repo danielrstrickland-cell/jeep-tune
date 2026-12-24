@@ -33,7 +33,7 @@ public sealed class NativePassThru : IPassThru, IDisposable
 
     public NativePassThru(string dllPath)
     {
-        _lib = NativeLibrary.Load(dllPath);
+        _lib = LoadLib(dllPath);
         _open = Fn<OpenFn>("PassThruOpen");
         _close = Fn<CloseFn>("PassThruClose");
         _connect = Fn<ConnectFn>("PassThruConnect");
@@ -49,10 +49,45 @@ public sealed class NativePassThru : IPassThru, IDisposable
     }
 
     private T Fn<T>(string name) where T : Delegate =>
-        Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_lib, name));
+        Marshal.GetDelegateForFunctionPointer<T>(GetExportPtr(name));
 
     private T? TryFn<T>(string name) where T : Delegate =>
-        NativeLibrary.TryGetExport(_lib, name, out IntPtr p) ? Marshal.GetDelegateForFunctionPointer<T>(p) : null;
+        TryGetExportPtr(name, out IntPtr p) ? Marshal.GetDelegateForFunctionPointer<T>(p) : null;
+
+    // DLL load/export lookup. .NET 8 has NativeLibrary; the .NET Framework 4.8 (Windows 7) build uses kernel32.
+#if NETFRAMEWORK
+    [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "LoadLibraryW")]
+    private static extern IntPtr LoadLibraryW(string path);
+    [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+    private static extern IntPtr GetProcAddress(IntPtr hModule, string name);
+    [DllImport("kernel32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FreeLibrary(IntPtr hModule);
+
+    private static IntPtr LoadLib(string path)
+    {
+        IntPtr h = LoadLibraryW(path);
+        if (h == IntPtr.Zero) throw new DllNotFoundException($"Could not load {path} (Win32 error {Marshal.GetLastWin32Error()}).");
+        return h;
+    }
+    private IntPtr GetExportPtr(string name)
+    {
+        IntPtr p = GetProcAddress(_lib, name);
+        if (p == IntPtr.Zero) throw new EntryPointNotFoundException($"{name} is not exported by the driver.");
+        return p;
+    }
+    private bool TryGetExportPtr(string name, out IntPtr p)
+    {
+        p = GetProcAddress(_lib, name);
+        return p != IntPtr.Zero;
+    }
+    private static void FreeLib(IntPtr h) => FreeLibrary(h);
+#else
+    private static IntPtr LoadLib(string path) => NativeLibrary.Load(path);
+    private IntPtr GetExportPtr(string name) => NativeLibrary.GetExport(_lib, name);
+    private bool TryGetExportPtr(string name, out IntPtr p) => NativeLibrary.TryGetExport(_lib, name, out p);
+    private static void FreeLib(IntPtr h) => NativeLibrary.Free(h);
+#endif
 
     private void Check(string call, uint code)
     {
@@ -165,6 +200,6 @@ public sealed class NativePassThru : IPassThru, IDisposable
     {
         Marshal.FreeHGlobal(_msg);
         Marshal.FreeHGlobal(_msg2);
-        NativeLibrary.Free(_lib);
+        FreeLib(_lib);
     }
 }

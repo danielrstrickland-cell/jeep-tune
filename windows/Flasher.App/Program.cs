@@ -8,7 +8,10 @@ static class Program
     static int Main(string[] args)
     {
         // Classic look on purpose (Windows 2000/XP wizard): visual styles stay off.
+#if !NETFRAMEWORK
+        // .NET 8 only; on the .NET Framework 4.8 (Windows 7) build DPI awareness comes from the app manifest.
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
+#endif
         Application.SetCompatibleTextRenderingDefault(false);
         if (args.Length == 2 && args[0] == "--screenshots")
         {

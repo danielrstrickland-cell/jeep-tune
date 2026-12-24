@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 namespace JeepFlasher.Core;
 
 /// <summary>Checks on a 256 KB flash image. Rules come from docs/findings on the handoff branch (verified on the stock file).</summary>
@@ -42,7 +40,7 @@ public sealed class ImageCheck
         return new ImageCheck
         {
             SizeOk = sizeOk,
-            Sha256 = Convert.ToHexString(SHA256.HashData(img)).ToLowerInvariant(),
+            Sha256 = Compat.Sha256Hex(img),
             PartNumber = part, PartIsBcd = bcd, Sum8 = sum, SumTarget = target, Bank3Blank = blank,
         };
     }

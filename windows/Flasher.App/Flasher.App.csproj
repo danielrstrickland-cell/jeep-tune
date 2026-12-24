@@ -1,25 +1,37 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- net8.0-windows is the primary target; net48 is the Windows 7 build (for a Win7 VM). -->
+    <TargetFrameworks>net8.0-windows;net48</TargetFrameworks>
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
     <RootNamespace>JeepFlasher.App</RootNamespace>
     <AssemblyName>JeepFlasher</AssemblyName>
     <!-- 32-bit on purpose: the Mongoose J2534 driver is a 32-bit DLL. -->
     <PlatformTarget>x86</PlatformTarget>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <!-- net8.0: self-contained single 32-bit exe, strict warnings. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows'">
     <RuntimeIdentifier>win-x86</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <ApplicationVisualStyles>false</ApplicationVisualStyles>
-    <Version>0.1.0</Version>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Flasher.Core\Flasher.Core.csproj" />
+  </ItemGroup>
+
+  <!-- net48 (Windows 7): needs the C#-12 polyfills for the record/init syntax in this project. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Compile Include="..\Polyfills.cs" Link="Polyfills.cs" />
   </ItemGroup>
 </Project>

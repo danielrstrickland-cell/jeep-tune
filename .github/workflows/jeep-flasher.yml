@@ -22,8 +22,11 @@ jobs:
       - name: Test the core against the simulated engine computer
         run: dotnet run --project windows/Flasher.Tests -c Release
 
-      - name: Build the wizard (one 32-bit exe)
-        run: dotnet publish windows/Flasher.App -c Release -o out
+      - name: Build the wizard (one 32-bit exe, Windows 10/11)
+        run: dotnet publish windows/Flasher.App -c Release -f net8.0-windows -o out
+
+      - name: Build the Windows 7 wizard (.NET Framework 4.8)
+        run: dotnet publish windows/Flasher.App -c Release -f net48 -o out-win7
 
       - name: Save a picture of every wizard page
         run: |
@@ -34,6 +37,15 @@ jobs:
         with:
           name: JeepFlasher
           path: out/JeepFlasher.exe
+          if-no-files-found: error
+
+      - name: Package the Windows 7 build
+        run: Compress-Archive -Path out-win7\* -DestinationPath JeepFlasher-Win7.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JeepFlasher-Win7
+          path: JeepFlasher-Win7.zip
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
