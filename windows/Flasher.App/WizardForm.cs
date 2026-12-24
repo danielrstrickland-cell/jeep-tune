@@ -110,7 +110,7 @@ public sealed class WizardForm : Form
         using var b = new LinearGradientBrush(r, Color.FromArgb(0, 0, 128), Color.FromArgb(16, 132, 208), 90f);
         e.Graphics.FillRectangle(b, r);
         using var big = new Font("Tahoma", 16f, FontStyle.Bold);
-        float k = DeviceDpi / 96f;
+        float k = e.Graphics.DpiX / 96f;   // Graphics.DpiX works on both net8 and net46 (Control.DeviceDpi is 4.7+)
         e.Graphics.DrawString("Jeep\nFlasher", big, Brushes.White, 14 * k, 18 * k);
         e.Graphics.DrawString("JTEC engine computer\nread and verify", Font, Brushes.White, 16 * k, 84 * k);
         e.Graphics.DrawString("Read \u00b7 verify \u00b7 write", Font, Brushes.White, 16 * k, r.Height - 28 * k);
