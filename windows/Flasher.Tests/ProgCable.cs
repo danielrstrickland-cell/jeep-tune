@@ -28,6 +28,8 @@ sealed class ProgCable(byte[] flash, ProgProtocol p) : IPassThru
     public uint StartPassAllFilter(uint c, uint pr) => 3;
     public void ClearRx(uint c) => _rx.Clear();
     public uint ReadVbatt(uint d) => Millivolts;
+    // A measuring cable: reports what it is actually putting out (0 when off), not just the last setting.
+    public uint ReadProgVoltage(uint d) => _voltage == J2534.VOLTAGE_OFF ? 0 : _voltage;
     public string Version(uint d) => "prog-sim 1.0";
     public uint? GetConfig(uint c, uint p) => null;
     public void SetConfig(uint c, uint p, uint v) => throw new InvalidOperationException("no config");

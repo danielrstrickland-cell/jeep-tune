@@ -187,6 +187,13 @@ public sealed class NativePassThru : IPassThru, IDisposable
         return (uint)Marshal.ReadInt32(_msg, 0);
     }
 
+    public uint ReadProgVoltage(uint deviceId)
+    {
+        Marshal.WriteInt32(_msg, 0, 0);
+        Check("PassThruIoctl READ_PROG_VOLTAGE", _ioctl(deviceId, J2534.READ_PROG_VOLTAGE, IntPtr.Zero, _msg));
+        return (uint)Marshal.ReadInt32(_msg, 0);
+    }
+
     public string Version(uint deviceId)
     {
         IntPtr buf = Marshal.AllocHGlobal(3 * 128);

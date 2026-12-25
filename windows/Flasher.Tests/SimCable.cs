@@ -42,6 +42,7 @@ sealed class SimCable(byte[] rom) : IPassThru
     public uint StartPassAllFilter(uint c, uint p) { Calls.Add("Filter"); return 3; }
     public void ClearRx(uint c) => _rx.Clear();   // the cable's buffer only: a half request stays in the computer
     public uint ReadVbatt(uint d) { Calls.Add("Vbatt"); return Millivolts; }
+    public uint ReadProgVoltage(uint d) { Calls.Add("ProgVolts"); return 0; }   // read-only cable makes no programming voltage
     public string Version(uint d) => "sim 1.0";
 
     // A slow cable on its own clock: a blocking send, a reply that is only handed over once the cable's timers ran out.

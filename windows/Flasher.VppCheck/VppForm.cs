@@ -22,7 +22,7 @@ public sealed class VppForm : Form
 
     private readonly ComboBox _drivers = new();
     private readonly Button _refresh = new(), _open = new();
-    private readonly Label _status = new(), _supply = new(), _countdown = new();
+    private readonly Label _status = new(), _supply = new(), _countdown = new(), _readback = new();
     private readonly Button _v12 = new(), _v20 = new(), _off = new();
     private readonly TextBox _logBox = new();
     private readonly WinTimer _tick = new() { Interval = 1000 };
@@ -77,8 +77,8 @@ public sealed class VppForm : Form
             Bounds = new Rectangle(24, 72, W - 48, 214),
             Text =
                 "This tool checks ONE thing: whether your Mongoose can put out the high voltage that "
-                + "flashing a computer needs. It asks the cable for a voltage on OBD pin 6 so you can "
-                + "measure it with a meter.\r\n\r\n"
+                + "flashing a computer needs. It asks the cable for a voltage on OBD pin 6 and shows the "
+                + "cable's own reading of that pin, so usually no meter is needed.\r\n\r\n"
                 + "It does NOT read or write any engine computer. It cannot \u2013 there is no such code in it.\r\n\r\n"
                 + "USE IT ON THE BENCH ONLY:\r\n"
                 + "   \u2022  The cable must NOT be plugged into the Jeep or any engine computer.\r\n"
@@ -137,28 +137,31 @@ public sealed class VppForm : Form
         _off.Enabled = false;
         _off.Click += (_, _) => AllOff();
 
-        _countdown.Bounds = new Rectangle(24, 180, W - 48, 20);
-        _countdown.Font = new Font("Tahoma", 9f, FontStyle.Bold);
+        _readback.Bounds = new Rectangle(24, 180, W - 48, 22);
+        _readback.Font = new Font("Tahoma", 11f, FontStyle.Bold);
+
+        _countdown.Bounds = new Rectangle(24, 204, W - 48, 18);
+        _countdown.ForeColor = SystemColors.GrayText;
 
         var tip = new Label
         {
             AutoSize = false,
-            Bounds = new Rectangle(24, 204, W - 48, 48),
+            Bounds = new Rectangle(24, 226, W - 48, 30),
             ForeColor = SystemColors.GrayText,
-            Text = "Meter on DC volts. Black probe on pin 4 or 5 (ground), red probe on pin 6.\r\n"
-                 + "Pass = about 20 V when you press the 20 V button (anything 19 V or more).",
+            Text = "The big number is the cable's OWN reading of pin 6 \u2013 no meter needed. "
+                 + "Pass = about 20 V (19 V or more) when you press 20 V.",
         };
 
         _logBox.Multiline = true;
         _logBox.ReadOnly = true;
         _logBox.ScrollBars = ScrollBars.Vertical;
         _logBox.BackColor = Color.White;
-        _logBox.Bounds = new Rectangle(24, 256, W - 48, H - 256 - 16);
+        _logBox.Bounds = new Rectangle(24, 258, W - 48, H - 258 - 16);
 
         _main.Controls.AddRange(new Control[]
         {
             step1, _drivers, _refresh, _open, _status, _supply,
-            step2, _v12, _v20, _off, _countdown, tip, _logBox,
+            step2, _v12, _v20, _off, _readback, _countdown, tip, _logBox,
         });
     }
 
@@ -236,8 +239,9 @@ public sealed class VppForm : Form
             _v12.Enabled = _v20.Enabled = false;
             _off.Enabled = true;
             _tick.Start();
-            Log($"Asked the cable for {millivolts / 1000.0:0.0} V on pin 6. Measure pin 6 now.");
+            Log($"Asked the cable for {millivolts / 1000.0:0.0} V on pin 6.");
             UpdateCountdown();
+            ShowReadback();
         }
         catch (Exception e)
         {
@@ -246,11 +250,40 @@ public sealed class VppForm : Form
         }
     }
 
+    private bool _readbackUnsupported;
+
+    private void ShowReadback()
+    {
+        if (_pt == null || !_voltageOn) return;
+        if (_readbackUnsupported)
+        {
+            _readback.Text = "This cable won't report its own voltage \u2013 use a meter on pin 6.";
+            _readback.ForeColor = SystemColors.ControlText;
+            return;
+        }
+        try
+        {
+            double v = _pt.ReadProgVoltage(_device) / 1000.0;
+            _readback.Text = $"Pin 6 now reads about {v:0.0} V (the cable's own reading).";
+            _readback.ForeColor = v >= 19.0 ? Color.FromArgb(0, 128, 0)
+                                : v >= 13.0 ? Color.FromArgb(180, 120, 0)
+                                : Color.FromArgb(160, 0, 0);
+        }
+        catch (Exception e)
+        {
+            _readbackUnsupported = true;
+            _readback.Text = "This cable won't report its own voltage \u2013 use a meter on pin 6.";
+            _readback.ForeColor = SystemColors.ControlText;
+            Log("(cable has no voltage readback: " + e.Message + ")");
+        }
+    }
+
     private void OnTick(object? sender, EventArgs e)
     {
         _secondsLeft--;
         if (_secondsLeft <= 0) { AllOff(); Log("Voltage turned off automatically."); return; }
         UpdateCountdown();
+        ShowReadback();
     }
 
     private void UpdateCountdown() =>
@@ -266,6 +299,7 @@ public sealed class VppForm : Form
         }
         _voltageOn = false;
         _countdown.Text = "";
+        _readback.Text = "";
         _off.Enabled = false;
         if (_opened) _v12.Enabled = _v20.Enabled = true;
     }

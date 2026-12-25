@@ -14,6 +14,12 @@ public interface IPassThru
     void ClearRx(uint channelId);
     /// <summary>Battery voltage on OBD pin 16, in millivolts.</summary>
     uint ReadVbatt(uint deviceId);
+    /// <summary>
+    /// The programming voltage the cable reports on its programming pin, in millivolts (J2534 READ_PROG_VOLTAGE).
+    /// Per the J2534 spec this is measured by the cable; a cable that doesn't support it throws.
+    /// It is the cable's own reading, not a meter at the pin, so treat a healthy number as "likely", not "proven".
+    /// </summary>
+    uint ReadProgVoltage(uint deviceId);
     string Version(uint deviceId);
     /// <summary>One channel setting (J2534 GET_CONFIG), or null when the cable does not know it.</summary>
     uint? GetConfig(uint channelId, uint parameter);
@@ -44,7 +50,7 @@ public static class J2534
 {
     public const uint SCI_A_ENGINE = 0x07, SCI_B_ENGINE = 0x09;
     public const uint PASS_FILTER = 1;
-    public const uint GET_CONFIG = 1, SET_CONFIG = 2, READ_VBATT = 3, CLEAR_RX_BUFFER = 8;
+    public const uint GET_CONFIG = 1, SET_CONFIG = 2, READ_VBATT = 3, CLEAR_RX_BUFFER = 8, READ_PROG_VOLTAGE = 0x0E;
     // SCI timers of the cable, in ms (J2534-1 figure 30; standard defaults 20, 100, 50, 20, 100).
     public const uint LOOPBACK = 0x03, T1_MAX = 0x1A, T2_MAX = 0x1B, T3_MAX = 0x24, T4_MAX = 0x1C, T5_MAX = 0x1D;
     public const uint RX_TX_MSG_TYPE = 1, RX_START_OF_MESSAGE = 2;
