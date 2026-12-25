@@ -26,7 +26,7 @@ public sealed class ReadJob(Pcm pcm, string path)
     public const int Chunk = 256;
     private const int Overlap = 16;
     private const int TimingEvery = 2048;     // one timing line per 2 KB: about 128 lines for a whole read
-    private const int TroubleLimit = 4;       // repeats and misreads within one timing block before a slower method is used
+    public const int TroubleLimit = 12;      // repeats within one timing block before a slower method is used; one misread is enough
 
     private Pcm _pcm = pcm;
     private int _method, _retriesSeen, _trouble;
@@ -36,6 +36,7 @@ public sealed class ReadJob(Pcm pcm, string path)
     public byte[]? Reference { get; init; }
     /// <summary>Read methods that passed the speed test, fastest first.</summary>
     public IReadOnlyList<ReadMethod> Methods { get; init; } = new[] { ReadMethod.AsBefore };
+    public int RepeatLimit { get; init; } = TroubleLimit;
     /// <summary>Makes a new connection to the same computer after the link was lost. Null = stop instead.</summary>
     public Func<CancellationToken, Pcm>? Recover { get; init; }
     public Action<string>? Log { get; init; }
@@ -144,7 +145,7 @@ public sealed class ReadJob(Pcm pcm, string path)
         if (b != v || c != v)
         {
             Stats.Misreads++;
-            Trouble(TroubleLimit, $"misread at 0x{addr:X5}: {v:X2}, {b:X2}, {c:X2}");
+            Trouble(RepeatLimit, $"misread at 0x{addr:X5}: {v:X2}, {b:X2}, {c:X2}");
             if (b != c) throw new LinkException($"address 0x{addr:X5} does not read the same twice");
             v = b;
         }
@@ -170,7 +171,7 @@ public sealed class ReadJob(Pcm pcm, string path)
     {
         Log?.Invoke("read: " + what + " with \"" + Methods[_method].Name + "\"");
         _trouble += weight;
-        if (_trouble < TroubleLimit || _method >= Methods.Count - 1) return;
+        if (_trouble < RepeatLimit || _method >= Methods.Count - 1) return;
         _method++;
         _trouble = 0;
         UseMethod();

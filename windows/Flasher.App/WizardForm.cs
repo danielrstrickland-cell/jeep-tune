@@ -24,6 +24,7 @@ public sealed class WizardForm : Form
     private byte[]? _reference;                 // the dongle backup to compare with, picked by the user, only ever read
     private List<ReadMethod>? _methods;         // from the speed test, fastest first
     private readonly List<MethodResult> _speeds = new();
+    private int _repeatLimit = ReadJob.TroubleLimit;
     private ReadStats? _stats;
     private RunResult? _result;
     private DateTime _runStart;
@@ -67,7 +68,7 @@ public sealed class WizardForm : Form
 
     public WizardForm()
     {
-        Text = "Jeep Flasher 0.2";
+        Text = "Jeep Flasher 0.3";
         Font = new Font("Tahoma", 8.25f);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -453,7 +454,7 @@ public sealed class WizardForm : Form
                 NoteDriverLogs();
                 _link = new LinkSession(() => new NativePassThru(driver.Dll), protocol, Log)
                 {
-                    Setup = c => { c.FineClock = FineClock; c.Answered = () => _stats?.Good(); },
+                    Setup = c => { c.FineClock = FineClock; c.Answered = () => _stats?.Good(); c.Watch = LogQuiet; c.WatchFrom(64, 300); },
                 };
                 _link.Connect();
                 double volts = _link.Volts;
@@ -632,7 +633,7 @@ public sealed class WizardForm : Form
         byte[]? reference = _reference;
         UpdateButtons();
         ShowLive();
-        Log($"read started: {path}, backup file {(reference == null ? "not chosen" : "chosen")}, {Environment.OSVersion}, program 0.2");
+        Log($"read started: {path}, backup file {(reference == null ? "not chosen" : "chosen")}, {Environment.OSVersion}, program 0.3");
         Task.Run(() =>
         {
             string status;
@@ -651,7 +652,7 @@ public sealed class WizardForm : Form
                         pcm.Channel.Trace = LogQuiet;   // every request of the speed test goes in the log file
                         var test = new SpeedTest(pcm, reference, Log, what => stats.Doing = what);
                         try { _methods = test.Run(token); }
-                        finally { _speeds.Clear(); _speeds.AddRange(test.Results); }
+                        finally { _repeatLimit = test.RepeatLimit; _speeds.Clear(); _speeds.AddRange(test.Results); }
                     }
                     catch (Exception e) when (e is PassThruException)
                     {
@@ -661,10 +662,12 @@ public sealed class WizardForm : Form
                         if (tries >= 1) _methods = new List<ReadMethod> { ReadMethod.AsBefore };
                     }
                 }
+                pcm.Channel.WatchFrom(64, 300);
+                Log($"answer form: {pcm.Shape}");
                 pcm.Channel.Trace = null;   // 262,144 lines would bury the log; trouble is still logged
                 var job = new ReadJob(pcm, path)
                 {
-                    Stats = stats, Reference = reference, Methods = _methods, Recover = c => link.Reconnect(c, stats), Log = Log,
+                    Stats = stats, Reference = reference, Methods = _methods, RepeatLimit = _repeatLimit, Recover = c => link.Reconnect(c, stats), Log = Log,
                 };
                 reading = DateTime.Now;
                 img = job.Run(null, token);
@@ -717,6 +720,7 @@ public sealed class WizardForm : Form
                     Part = _part, Volts = _lastVolts, Used = stats.MethodName, Done = stats.Done, StartedAt = stats.StartedAt,
                     Retries = stats.Retries, Reconnects = stats.Reconnects, Misreads = stats.Misreads,
                     Compared = stats.Compared, Differences = stats.Differences,
+                    Requests = _sci == null || _pcm == null ? "" : $"{_pcm.Shape}, median {_sci.Percentile(0.5):0} ms, max {_sci.Percentile(1):0} ms",
                     Elapsed = DateTime.Now - _runStart, Reading = reading == null ? TimeSpan.Zero : DateTime.Now - reading.Value, Check = img == null ? null : ImageCheck.Of(img),
                 };
                 _result.Speeds.AddRange(_speeds);

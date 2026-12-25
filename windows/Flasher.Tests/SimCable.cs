@@ -50,6 +50,8 @@ sealed class SimCable(byte[] rom) : IPassThru
     public int UnplugAfter = -1;          // the cable goes away after this many requests, once
     public int FlipEvery = 0;             // every n-th value is wrong when the Quick (0 ms) send is used
     public int Zeros = 0;
+    public int MissEvery = 0;             // every n-th request gets no value, whatever the method
+    public bool MissOnlyBlocking = false; // ... but only with the blocking send
     private double _ready;
     public void Pull() { _gone = true; }
     private bool _gone;
@@ -103,6 +105,7 @@ sealed class SimCable(byte[] rom) : IPassThru
             _req.Clear();
             Requests++;
             MaxAddrSeen = Math.Max(MaxAddrSeen, addr);
+            if (MissEvery > 0 && Requests % MissEvery == 0 && (!MissOnlyBlocking || timeoutMs > 0)) continue;
             if (DropAnswers > 0) { DropAnswers--; continue; }
             byte val = addr < rom.Length ? rom[addr] : (byte)0xFF;
             if (FlipEvery > 0 && timeoutMs == 0 && Requests % FlipEvery == 0) val ^= 0x10;

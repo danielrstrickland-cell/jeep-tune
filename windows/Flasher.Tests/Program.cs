@@ -225,6 +225,20 @@ Check(Enumerable.Range(0, 256).Select(SpeedTest.Address).Distinct().Count() == 2
     List<ReadMethod> m = new SpeedTest(pcm, null, _ => { }).Run(default);
     Check(m.All(x => !x.QuickSend), "a method that returns wrong values is refused");
 }
+// The first real run: the usual way missed its third answer. The test must go on, and the link test must not settle for byte by byte.
+foreach (bool blockingOnly in new[] { false, true })
+{
+    var sim = SlowCable();
+    sim.MissEvery = blockingOnly ? 5 : 40;
+    sim.MissOnlyBlocking = blockingOnly;
+    Pcm pcm = Link(sim, out _);
+    pcm.LinkTest();
+    Check(pcm.Shape == AnswerShape.Echo, "one missed answer does not demote the link: " + pcm.Shape);
+    var test = new SpeedTest(pcm, null, _ => { });
+    List<ReadMethod> m = test.Run(default);
+    Check(test.Results.Count > 4 && test.Results[0].Misses > 0 && m[0].QuickSend, $"speed test goes on after misses: {test.Results.Count} methods, {m[0].Name}");
+    Check(test.Results[0].Correct == !blockingOnly, "a usual way that keeps missing is reported as failed");
+}
 string rdir = Path.Combine(Path.GetTempPath(), "jeepflasher-rtest-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(rdir);
 try

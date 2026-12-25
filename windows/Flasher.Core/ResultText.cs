@@ -15,6 +15,7 @@ public sealed class RunResult
     /// <summary>The part of <see cref="Elapsed"/> spent on the read itself, without connecting and the speed test.</summary>
     public TimeSpan Reading;
     public double Volts;
+    public string Requests = "";
     public ImageCheck? Check;
     public string LogFile = "";
 
@@ -33,6 +34,7 @@ public sealed class RunResult
         int got = Done - StartedAt;
         L($"This run   {got:N0} bytes in {(int)Elapsed.TotalHours}:{Elapsed:mm\\:ss}" + (got > 0 && Reading > TimeSpan.Zero ? $", {Reading.TotalMilliseconds / got:0.0} ms/byte" : ""));
         L($"Repeats {Retries}   Misreads {Misreads}   Reconnects {Reconnects}");
+        if (Requests.Length > 0) L("Requests   " + Requests);
         L(Compared < 0 ? "Backup file: none chosen" : $"Backup file: {Compared:N0} bytes compared, {Differences:N0} differ");
         if (Check != null)
         {
@@ -43,7 +45,7 @@ public sealed class RunResult
         L("SPEED TEST              ms/byte");
         if (Speeds.Count == 0) L("  not run");
         foreach (MethodResult r in Speeds.Where(r => r.Note != "confirmed on 256 bytes"))
-            L($"{(r.Method.Name == Used ? ">" : " ")} {r.Method.Name,-22}{(r.Correct ? $"{r.MsPerByte,7:0.0}" : $"  FAIL after {r.Bytes}")}");
+            L($"{(r.Method.Name == Used ? ">" : " ")} {r.Method.Name,-22}{(r.Correct ? $"{r.MsPerByte,7:0.0}{(r.Misses > 0 ? $"  {r.Misses} missed" : "")}" : $"  FAIL after {r.Bytes}")}");
         string timers = Speeds.FirstOrDefault(r => r.Method.Name == Used)?.Method.TimerText ?? "";
         L($"Used at the end: {Used}{(timers.Length > 0 ? "  (" + timers + ")" : "")}");
         if (LogFile.Length > 0) L("Log: " + LogFile);

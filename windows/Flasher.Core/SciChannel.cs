@@ -19,6 +19,10 @@ public sealed class SciChannel : IDisposable
 
     /// <summary>Every request and answer, as text lines. The wizard shows and saves these.</summary>
     public Action<string>? Trace;
+    /// <summary>Gets the first requests after <see cref="WatchFrom"/> and every one that took over a second, when Trace is off.</summary>
+    public Action<string>? Watch;
+    private int _watchAll, _watchSlow;
+    public void WatchFrom(int all, int slow) { _watchAll = all; _watchSlow = slow; }
     /// <summary>Called whenever answer bytes came in.</summary>
     public Action? Answered;
 
@@ -157,7 +161,9 @@ public sealed class SciChannel : IDisposable
         WaitMs += now - sent;
         _each.Add(now - t0);
         if (got.Length > 0) Answered?.Invoke();
-        Trace?.Invoke($"TX {Hex(tx)} | RX {(got.Length == 0 ? "nothing" : Hex(got))} | send {sent - t0:0.0} + wait {now - sent:0.0} ms");
+        Action<string>? to = Trace;
+        if (to == null && Watch != null && (_watchAll > 0 ? _watchAll-- > 0 : now - t0 > 1000 && _watchSlow-- > 0)) to = Watch;
+        to?.Invoke($"TX {Hex(tx)} | RX {(got.Length == 0 ? "nothing" : Hex(got))} | send {sent - t0:0.0} + wait {now - sent:0.0} ms");
         return got;
     }
 

@@ -1,7 +1,8 @@
 namespace JeepFlasher.Core;
 
 /// <summary>
-/// Times several ways of reading the same bytes and keeps the ones that read every byte correctly at the first try.
+/// Times several ways of reading the same bytes and keeps the ones that return every byte correctly.
+/// A missed answer is asked again and its lost time counts against the method; a wrong value rules the method out.
 /// </summary>
 public sealed class SpeedTest(Pcm pcm, byte[]? reference, Action<string> log, Action<string>? now = null)
 {
@@ -13,6 +14,12 @@ public sealed class SpeedTest(Pcm pcm, byte[]? reference, Action<string> log, Ac
     /// so even an answer cut short by an untried cable setting cannot turn into anything but a read.
     /// </summary>
     public static int Address(int i) => ((i >> 4 & 15) << 8) | (i & 15);
+
+    // Share of answers the usual way missed. On a flaky line the other methods are not held to a stricter standard.
+    private double _missRate;
+
+    /// <summary>Repeats per 2 KB of reading that are normal for this line, doubled. More than that is a reason to change method.</summary>
+    public int RepeatLimit => Math.Max(ReadJob.TroubleLimit, (int)(2 * _missRate * 2048));
 
     public List<MethodResult> Results { get; } = new();
 
@@ -33,13 +40,14 @@ public sealed class SpeedTest(Pcm pcm, byte[]? reference, Action<string> log, Ac
             Results.Clear();
             start = Probe(ReadMethod.AsBefore, Quick, cancel);
         }
-        if (!start.Correct) return new List<ReadMethod> { ReadMethod.AsBefore };
+        // A usual way that misses answers is no reason to stop here: another method may be the cure.
 
+        _missRate = start.Misses / (double)Math.Max(1, start.Bytes + start.Misses);
         MethodResult best = start;
         void Try(ReadMethod m)
         {
             MethodResult r = Probe(m, Quick, cancel);
-            if (r.Correct && r.MsPerByte < best.MsPerByte * Gain) best = r;
+            if (r.Correct && (!best.Correct || r.MsPerByte < best.MsPerByte * Gain)) best = r;
         }
 
         Try(new ReadMethod("Quick send", QuickSend: true));
@@ -77,7 +85,7 @@ public sealed class SpeedTest(Pcm pcm, byte[]? reference, Action<string> log, Ac
         var good = new List<ReadMethod>();
         foreach (MethodResult r in Results.Where(r => r.Correct && r.Method != ReadMethod.AsBefore).OrderBy(r => r.MsPerByte).ToList())
         {
-            if (r.MsPerByte >= start.MsPerByte) continue;
+            if (start.Correct && r.MsPerByte >= start.MsPerByte) continue;
             if (good.Count == 0 && !Probe(r.Method, 256, cancel).Correct) continue;
             good.Add(r.Method);
         }
@@ -96,21 +104,30 @@ public sealed class SpeedTest(Pcm pcm, byte[]? reference, Action<string> log, Ac
         ch.ResetTiming();
         try { ch.Use(m); }
         catch (PassThruException e) when (e.Code != J2534.ERR_NOT_CONNECTED) { note = "cable refused the setting: " + e.Message; }
-        for (; note.Length == 0 && n < count; n++)
+        int misses = 0, allowed = m == ReadMethod.AsBefore ? 8 : Math.Max(count > Quick ? 3 : 1, (int)(2 * _missRate * count));
+        double t0 = ch.NowMs();
+        while (note.Length == 0 && n < count)
         {
             cancel.ThrowIfCancellationRequested();
             int v;
             try { v = pcm.TryByte(Address(n)); }
             catch (KeyCycleException) { v = -1; }   // harmless here: no test address byte is a command
-            if (v < 0) note = $"no valid answer at byte {n + 1}";
-            else if (_want[n] < 0) _want[n] = v;
-            else if (_want[n] != v) note = $"wrong value at byte {n + 1}";
+            if (v < 0)
+            {
+                if (++misses > allowed) note = $"{misses} missed answers in {n + misses} tries";
+                else pcm.Resync();
+                continue;
+            }
+            if (_want[n] < 0) _want[n] = v;
+            else if (_want[n] != v) { note = $"wrong value at byte {n + 1}"; continue; }
+            n++;
         }
+        double took = ch.NowMs() - t0;
         bool ok = note.Length == 0;
-        double each = (ch.WriteMs + ch.WaitMs) / Math.Max(1, ch.Transactions);
-        var r = new MethodResult(m, ok, each, ok ? n : Math.Max(0, n - 1), ok ? (count == 256 ? "confirmed on 256 bytes" : "") : note);
+        double each = took / Math.Max(1, n);
+        var r = new MethodResult(m, ok, each, n, ok ? (count == 256 ? "confirmed on 256 bytes" : "") : note, misses);
         Results.Add(r);
-        log($"speed test: {m.Name}: {(ok ? "correct" : "NOT USABLE, " + note)}, {each:0.0} ms/byte over {ch.Transactions} "
+        log($"speed test: {m.Name}: {(ok ? "correct" : "NOT USABLE, " + note)}, {each:0.0} ms/byte over {n} bytes, {misses} missed, {ch.Transactions} round trips "
             + $"(send {ch.WriteMs / Math.Max(1, ch.Transactions):0.0}, wait {ch.WaitMs / Math.Max(1, ch.Transactions):0.0}; "
             + $"min {ch.Percentile(0):0.0}, median {ch.Percentile(0.5):0.0}, 95% {ch.Percentile(0.95):0.0}, max {ch.Percentile(1):0.0})"
             + (m.Timers == null ? "" : " timers " + m.TimerText));

@@ -29,4 +29,4 @@ public sealed record ReadMethod(string Name, bool QuickSend = false, bool FineCl
 }
 
 /// <summary>What one method did in the speed test.</summary>
-public sealed record MethodResult(ReadMethod Method, bool Correct, double MsPerByte, int Bytes, string Note);
+public sealed record MethodResult(ReadMethod Method, bool Correct, double MsPerByte, int Bytes, string Note, int Misses = 0);

@@ -108,6 +108,18 @@ public sealed class Pcm(SciChannel sci)
         throw new LinkException($"no valid answer for address 0x{addr:X5} after 3 tries");
     }
 
+    // One missed answer must not make the link test give up a form that works: byte by byte costs four round trips per byte.
+    private int Patient(int addr, AnswerShape shape)
+    {
+        int v = -1;
+        for (int attempt = 0; attempt < 3 && v < 0; attempt++)
+        {
+            if (attempt > 0) Resync();
+            v = ReadOnce(addr, shape);
+        }
+        return v;
+    }
+
     /// <summary>
     /// Finds out how answers arrive through this cable by reading the 4 part-number bytes, and returns them.
     /// Only shapes that repeat the address are accepted; a bare value with no address is refused.
@@ -129,11 +141,11 @@ public sealed class Pcm(SciChannel sci)
             bool ok = true;
             for (int i = 0; i < 4 && ok; i++)
             {
-                int v = ReadOnce(PartNumberAddr + i, shape);
+                int v = Patient(PartNumberAddr + i, shape);
                 if (v < 0) ok = false; else part[i] = (byte)v;
             }
             // Same 4 bytes twice in a row before the shape is trusted.
-            for (int i = 0; i < 4 && ok; i++) ok = ReadOnce(PartNumberAddr + i, shape) == part[i];
+            for (int i = 0; i < 4 && ok; i++) ok = Patient(PartNumberAddr + i, shape) == part[i];
             if (ok) { Shape = shape; return part; }
         }
         throw new LinkException(first.Length == 0
