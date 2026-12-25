@@ -10,7 +10,9 @@ public sealed class SciChannel : IDisposable
 {
     // PassThruWriteMsgs timeout. Generous on purpose: on a slow host (e.g. a Pentium-M laptop) the driver can
     // need far longer than the on-wire time to queue a short SCI message, and a tight value returns ERR_TIMEOUT (0x09).
-    private const uint WriteTimeoutMs = 2000;
+    private const double AnswerLimitMs = 30000;   // a line that never stops talking must not hold the program
+
+    private const uint WriteTimeoutMs = 5000;
 
     private readonly IPassThru _pt;
     private readonly uint _protocol;
@@ -132,8 +134,11 @@ public sealed class SciChannel : IDisposable
     }
 
     /// <summary>
-    /// Sends the bytes, then collects answer bytes. Stops when <paramref name="expect"/> bytes are in, when the line has
-    /// been quiet for <paramref name="quietMs"/> after at least one byte (0 = don't use), or at the timeout.
+    /// Sends the bytes in one message, then collects answer bytes. Stops when <paramref name="expect"/> bytes are in, when the
+    /// line has been quiet for <paramref name="quietMs"/> after at least one byte (0 = don't use), or when nothing came for
+    /// <paramref name="timeoutMs"/>, counted from the last byte.
+    /// The time only counts as over after two looks at the cable that STARTED after it, were not held up, and found nothing. A laptop that was
+    /// stuck for seconds therefore still picks up the answer that has been waiting in the cable, instead of calling it missed.
     /// </summary>
     public byte[] Transact(byte[] tx, int expect, int timeoutMs, int quietMs = 0)
     {
@@ -141,20 +146,22 @@ public sealed class SciChannel : IDisposable
         // Timeout 0 = the driver queues the message and returns; otherwise it holds the call until the message is out.
         if (tx.Length > 0) _pt.Write(_channel, _protocol, tx, 0, Method.QuickSend ? 0 : WriteTimeoutMs);   // empty tx = listen only
         double sent = NowMs(), last = sent, now = sent;
+        int empty = 0;
         var rx = new List<byte>(expect > 0 ? expect : 16);
-        while (now - sent < timeoutMs)
+        while (now - sent < AnswerLimitMs && !(expect > 0 && rx.Count >= expect))
         {
-            if (expect > 0 && rx.Count >= expect) break;
-            if (quietMs > 0 && rx.Count > 0 && now - last >= quietMs) break;
-            double left = timeoutMs - (now - sent);
-            uint wait = (uint)Math.Max(1, Math.Min(left, quietMs > 0 ? quietMs : Method.QuickSend ? 500 : 50));
+            double left = (quietMs > 0 && rx.Count > 0 ? quietMs : timeoutMs) - (now - last);
+            uint wait = (uint)Math.Max(1, Math.Min(left <= 0 ? 100 : left, quietMs > 0 ? quietMs : Method.QuickSend ? 500 : 50));
+            double looked = now;
             PassThruMsg? m = _pt.Read(_channel, wait);
             now = NowMs();
-            if (m == null) continue;
+            // A look during which the laptop hung is no proof that nothing is there.
+            if (m == null) { if (left <= 0 && now - looked < wait + 150 && ++empty == 2) break; continue; }
             if ((m.RxStatus & J2534.RX_TX_MSG_TYPE) != 0) continue;   // the cable's note about our own send
             if (m.Data.Length == 0) continue;
             rx.AddRange(m.Data);
             last = now;
+            empty = 0;
         }
         byte[] got = rx.ToArray();
         WriteMs += sent - t0;

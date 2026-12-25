@@ -42,10 +42,10 @@ public sealed class RunResult
             L($"SHA-256    {Check.Sha256.Substring(0, 16)}...");
         }
         L();
-        L("SPEED TEST              ms/byte");
+        L("SPEED TEST                             ms/byte");
         if (Speeds.Count == 0) L("  not run");
-        foreach (MethodResult r in Speeds.Where(r => r.Note != "confirmed on 256 bytes"))
-            L($"{(r.Method.Name == Used ? ">" : " ")} {r.Method.Name,-22}{(r.Correct ? $"{r.MsPerByte,7:0.0}{(r.Misses > 0 ? $"  {r.Misses} missed" : "")}" : $"  FAIL after {r.Bytes}")}");
+        foreach (MethodResult r in Speeds)
+            L($"{(r.Method.Name == Used ? ">" : " ")} {r.Method.Name,-34}{(r.Correct ? $"{r.MsPerByte,7:0.0}{(r.Bytes == 256 ? " x256" : "")}{(r.Misses > 0 ? $"  {r.Misses} missed" : "")}" : $"  FAIL after {r.Bytes}")}");
         string timers = Speeds.FirstOrDefault(r => r.Method.Name == Used)?.Method.TimerText ?? "";
         L($"Used at the end: {Used}{(timers.Length > 0 ? "  (" + timers + ")" : "")}");
         if (LogFile.Length > 0) L("Log: " + LogFile);

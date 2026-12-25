@@ -10,7 +10,13 @@ public sealed record ReadMethod(string Name, bool QuickSend = false, bool FineCl
 {
     public static readonly ReadMethod AsBefore = new("As before");
 
-    public static readonly uint[] TimerIds = { J2534.T4_MAX, J2534.T1_MAX, J2534.T3_MAX, J2534.T2_MAX, J2534.T5_MAX };
+    public static readonly uint[] TimerIds = { J2534.T5_MAX, J2534.T2_MAX, J2534.T3_MAX, J2534.T1_MAX, J2534.T4_MAX };
+
+    /// <summary>Cable timers that won on the Jeep on 2026-12-25: 113 ms per byte instead of 714, no repeats in 434 bytes.</summary>
+    public static readonly IReadOnlyDictionary<uint, uint> FirstRun = new Dictionary<uint, uint>
+    {
+        [J2534.T1_MAX] = 10, [J2534.T2_MAX] = 10, [J2534.T3_MAX] = 20, [J2534.T5_MAX] = 10,
+    };
 
     public static string TimerName(uint id) => id switch
     {
@@ -29,4 +35,4 @@ public sealed record ReadMethod(string Name, bool QuickSend = false, bool FineCl
 }
 
 /// <summary>What one method did in the speed test.</summary>
-public sealed record MethodResult(ReadMethod Method, bool Correct, double MsPerByte, int Bytes, string Note, int Misses = 0);
+public sealed record MethodResult(ReadMethod Method, bool Correct, double MsPerByte, int Bytes, string Note, int Misses = 0, double Typical = 0);

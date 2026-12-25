@@ -229,15 +229,18 @@ Key ON, engine OFF. Laptop on its charger; a battery charger on the Jeep is a go
    Every request and answer is shown; **Save log...** writes them to a text file to send in when something is off.
    An answer is only accepted if it repeats the address that was asked for; a bare value is refused.
 4. **Read.** One button does the whole job: a speed test, the full read with the fastest method that read correctly, then the check.
-   The speed test (a few minutes) tries different cable and Windows settings on 256 fixed addresses and shows each one's speed; a
-   method that gives one wrong or missing byte is not used. If a method starts failing during the read, a slower one takes over.
+   The speed test (a few minutes) starts from the settings that won on the Jeep, tries faster ones on 256 fixed addresses and shows
+   each one's speed. A method that gives a wrong byte, or that makes a request arrive incomplete, is not used. If a method starts failing during the read, a slower one takes over.
    **Backup file...** (optional) picks your dongle backup: every byte is compared with it as it comes in, and a byte that differs is
    read twice more. The file is only compared, never copied from. If the cable or key drops out, the wizard keeps trying to
    connect again for up to 2 hours and carries on. Below the bar, once a second: what it is doing, speed, time left (measured),
-   last reply, repeats, and Jeep volts (read every 10 seconds). At the end a large **results** screen shows it all for one photo.
-   The log saves itself next to the program (or in `Documents\JeepFlasher`).
+   last reply, repeats, Jeep volts (read every 10 seconds), and how busy and how fast the laptop's processor is. At the end a large **results** screen shows it all for one photo.
+   The log saves itself next to the program (or in the save folder).
    All 256 KB are read one byte at a time with SCI command 26 (the same command Jeep Tune used for the stock backup), 3 tries per
-   byte. After a missed answer it sends three `00` bytes first, which clears a half-received request (56041519AE code, 0x0C958). Saved to `Documents\JeepFlasher\pcm-<part>-read.bin`. Progress is kept in a `.part` file every 256 bytes: Stop, a pulled
+   byte. A request always goes to the cable as one message, never byte by byte. After a missed answer the line stays silent for 2 seconds,
+   so the computer drops a half-received request, and three `00` bytes check that it is idle (56041519AE code, 0x0C958 and 0x12E06).
+   Saved to `Documents\JeepFlasher\pcm-<part>-read.bin`; if Windows reports no Documents folder, to a `JeepFlasher` folder beside the
+   program. The page shows the full path. An unfinished read beside an older copy of the program is found and continued. Progress is kept in a `.part` file every 256 bytes: Stop, a pulled
    cable or a closed lid all resume where they stopped, after checking that the last saved bytes still match the computer.
    The laptop is kept awake while it reads.
 5. **Verify.** SHA-256 against the verified stock backup of 56041519AE (`2d3c2ff4...c88b`), part number, checksum (8-bit sum of
@@ -253,8 +256,8 @@ Key ON, engine OFF. Laptop on its charger; a battery charger on the Jeep is a go
    unconfirmed** — so today it runs only against the simulated computer in the tests. First real write is planned for the spare
    computer with a stock image.
 
-**Read speed.** On the first real run (Dec 24, Latitude D610) the Mongoose needed about 340 ms per byte. Which of the settings in the
-speed test makes that faster is not known until it has run on the Jeep. Requests are never queued: if a byte got lost, address
+**Read speed.** On the first real run (Dec 24, Latitude D610) the Mongoose needed about 340 ms per byte. On Dec 25
+the same laptop needed 714 ms per byte the old way and 113 ms in the test with shorter cable timers (T1, T2, T5 = 10, T3 = 20). Requests are never queued: if a byte got lost, address
 bytes of the next queued request could reach the computer as commands, and some of its commands write memory.
 
 **Not confirmed for 56041519AE (write) — these are placeholders from the SBEC3/ChryslerScanner reference, all in

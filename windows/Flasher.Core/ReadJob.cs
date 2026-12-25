@@ -29,7 +29,7 @@ public sealed class ReadJob(Pcm pcm, string path)
     public const int TroubleLimit = 12;      // repeats within one timing block before a slower method is used; one misread is enough
 
     private Pcm _pcm = pcm;
-    private int _method, _retriesSeen, _trouble;
+    private int _method, _retriesSeen, _lostSeen, _trouble;
 
     public ReadStats Stats { get; init; } = new();
     /// <summary>The dongle backup to compare with while reading, or null.</summary>
@@ -68,6 +68,7 @@ public sealed class ReadJob(Pcm pcm, string path)
             if (start > 0) Log?.Invoke($"saved part: {start} bytes compared with the backup file, {Stats.Differences} differ");
         }
         _retriesSeen = _pcm.Retries;
+        _lostSeen = _pcm.LostEchoes;
         WithRecovery(() => { UseMethod(); CheckOverlap(img, start); }, img, start, cancel);
         using (var f = new FileStream(PartPath, FileMode.OpenOrCreate, FileAccess.Write))
         {
@@ -136,7 +137,10 @@ public sealed class ReadJob(Pcm pcm, string path)
         {
             _retriesSeen = _pcm.Retries;
             Stats.Retries += more;
-            Trouble(more, $"{more} repeat(s) at 0x{addr:X5}");
+            // A request that did not arrive whole is a reason to slow down at once, not after a dozen.
+            bool cut = _pcm.LostEchoes > _lostSeen;
+            _lostSeen = _pcm.LostEchoes;
+            Trouble(cut ? RepeatLimit : more, $"{more} repeat(s) at 0x{addr:X5}{(cut ? ", request not received whole" : "")}");
         }
         if (Reference == null || Reference[addr] == v) { Compare(v, addr); return v; }
 
@@ -191,6 +195,7 @@ public sealed class ReadJob(Pcm pcm, string path)
                     Stats.Doing = "Connecting again";
                     _pcm = Recover!(cancel);
                     _retriesSeen = _pcm.Retries;
+                    _lostSeen = _pcm.LostEchoes;
                     Stats.Reconnects++;
                     if (_method < Methods.Count - 1 && failures > 1) { _method++; _trouble = 0; }
                     UseMethod();

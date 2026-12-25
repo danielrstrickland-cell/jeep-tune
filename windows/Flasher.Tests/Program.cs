@@ -88,7 +88,6 @@ foreach (var (name, setup, want) in new (string, Action<SimCable>, AnswerShape)[
 {
     ("tx notes + one message per byte", s => { s.TxNotes = true; s.OneMessagePerByte = true; }, AnswerShape.Echo),
     ("address-only echo", s => s.EchoCommand = false, AnswerShape.AddressOnly),
-    ("byte by byte", s => s.NeedsByteByByte = true, AnswerShape.ByteByByte),
 })
 {
     var sim = new SimCable(rom);
@@ -102,7 +101,7 @@ foreach (var (name, setup, want) in new (string, Action<SimCable>, AnswerShape)[
     var sim = new SimCable(rom) { Echo = false };   // bare value, no address: must be refused
     Pcm pcm = Link(sim, out _);
     var e = Throws<LinkException>(() => pcm.LinkTest(), "bare value refused");
-    Check(e != null && e.Message.Contains("repeats the address"), "bare value message");
+    Check(e != null && e.Message.Contains("not cleanly enough"), "bare value message");
     Throws<InvalidOperationException>(() => pcm.ReadByte(0), "read before link test");
 }
 {
@@ -239,6 +238,52 @@ foreach (bool blockingOnly in new[] { false, true })
     Check(test.Results.Count > 4 && test.Results[0].Misses > 0 && m[0].QuickSend, $"speed test goes on after misses: {test.Results.Count} methods, {m[0].Name}");
     Check(test.Results[0].Correct == !blockingOnly, "a usual way that keeps missing is reported as failed");
 }
+// A laptop that hangs for up to 2.4 s in any call, with answers in two pieces, as on 2026-12-25: late is not wrong.
+{
+    var sim = SlowCable();
+    sim.SplitAnswers = true;
+    var rnd = new Random(1);
+    sim.StallMs = () => rnd.Next(4) == 0 ? rnd.Next(2400) : 0;
+    var trace = new List<string>();
+    Pcm pcm = Link(sim, out SciChannel sci, trace);
+    pcm.LinkTest();
+    for (int a = 0; a < 3000; a++) if (pcm.ReadByte(a * 87) != rom[a * 87]) { Check(false, "wrong value on a hanging laptop"); break; }
+    Check(pcm.Retries == 0 && pcm.LostEchoes == 0, $"late answers are not thrown away ({pcm.Retries} repeats)");
+    Check(trace.All(t => !t.StartsWith("TX") || t.StartsWith("TX 26 ") && t.IndexOf('|') == 15 || t.StartsWith("TX 00 00 00 |")), "requests are only ever sent whole");
+}
+// A half request left in the computer is given time to expire before anything is sent.
+{
+    var sim = SlowCable();
+    Pcm pcm = Link(sim, out _);
+    sim.Write(0, 7, new byte[] { 0x26, 0x00 }, 0, 0);
+    double t = sim.Ms;
+    pcm.Resync();
+    Check(sim.Ms - t >= 2000 && sim.Zeros == 1, "silence first, then the zeros");
+}
+// A setting that cuts requests short is dropped at the first one, also in the middle of a read.
+{
+    var sim = SlowCable(needsT1: 8);
+    Pcm pcm = Link(sim, out _);
+    pcm.LinkTest();
+    var test = new SpeedTest(pcm, rom, _ => { });
+    test.Run(default);
+    Check(test.Results.Where(r => !r.Correct).All(r => r.Bytes == 0 && r.Misses == 1), "one cut request ends a method's test");
+}
+string sdir = Path.Combine(Path.GetTempPath(), "jeepflasher-stest-" + Guid.NewGuid().ToString("N"));
+try
+{
+    string old = Path.Combine(sdir, "JeepFlasher (1)"), now = Path.Combine(sdir, "JeepFlasher 0.4");
+    Directory.CreateDirectory(Path.Combine(old, "JeepFlasher"));
+    Directory.CreateDirectory(now);
+    string save = SaveFolder.Choose("", now);
+    Check(save == Path.Combine(now, "JeepFlasher"), "no Documents folder: beside the program, got " + save);
+    Check(SaveFolder.Choose(sdir, now) == Path.Combine(sdir, "JeepFlasher"), "Documents folder used when there is one");
+    Check(SaveFolder.FindPart(save, now, Array.Empty<string>(), "pcm-56041519-read") == null, "nothing to continue");
+    string part = Path.Combine(old, "JeepFlasher", "pcm-56041519-read.bin.part");
+    File.WriteAllBytes(part, new byte[9216]);
+    Check(SaveFolder.FindPart(save, now + Path.DirectorySeparatorChar, Array.Empty<string>(), "pcm-56041519-read") == part, "finds the unfinished read beside an older program");
+}
+finally { Directory.Delete(sdir, true); }
 string rdir = Path.Combine(Path.GetTempPath(), "jeepflasher-rtest-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(rdir);
 try

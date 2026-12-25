@@ -9,7 +9,10 @@ sealed class SimCable(byte[] rom) : IPassThru
     public bool Answering = true;
     public bool Echo = true;              // computer echoes each request byte
     public bool EchoCommand = true;       // false: echo the address bytes only
-    public bool NeedsByteByByte = false;  // bytes sent back to back are lost after the first
+    public Func<double>? StallMs;         // the laptop itself hangs this long in a call; the cable and the computer run on
+    private double Stall() => StallMs?.Invoke() ?? 0;
+    private const double HalfRequestMs = 150;   // the computer forgets a half request after this (14 ticks in its code)
+    private double _lastByte;
     public bool Reject7813 = false;
     public bool TxNotes = false;          // cable also reports our own sends
     public bool OneMessagePerByte = false;
@@ -81,10 +84,14 @@ sealed class SimCable(byte[] rom) : IPassThru
             // Request cut short: the computer keeps a half request, as the real one does.
             if (data.Length == 4 && Timers.TryGetValue(J2534.T1_MAX, out uint t1) && t1 < NeedsT1) data = data.Take(3).ToArray();
         }
-        if (_req.Count == 0 && data.Length == 1 && data[0] == 0)   // idle: a byte below 10 is echoed as 00 and ignored
+        double started = Ms;
+        if (_req.Count > 0 && started - _lastByte > HalfRequestMs) _req.Clear();
+        _lastByte = Ms;
+        if (_req.Count == 0 && data.All(b => b == 0))   // idle: a byte below 10 is echoed as 00 and ignored
         {
             Zeros++;
-            if (Answering) _rx.Enqueue(new PassThruMsg(new byte[] { 0 }, 0));
+            if (Answering) _rx.Enqueue(new PassThruMsg(data.ToArray(), 0));
+            Ms += Stall();
             return;
         }
         if (_req.Count == 0 && data[0] != 0x26)
@@ -92,8 +99,7 @@ sealed class SimCable(byte[] rom) : IPassThru
         if (TxNotes) _rx.Enqueue(new PassThruMsg(data, J2534.RX_TX_MSG_TYPE));
         if (!Answering) return;
         var outBytes = new List<byte>();
-        int take = NeedsByteByByte ? 1 : data.Length;
-        for (int i = 0; i < take; i++)
+        for (int i = 0; i < data.Length; i++)
         {
             byte b = data[i];
             _req.Add(b);
@@ -111,13 +117,24 @@ sealed class SimCable(byte[] rom) : IPassThru
             if (FlipEvery > 0 && timeoutMs == 0 && Requests % FlipEvery == 0) val ^= 0x10;
             outBytes.Add(val);
         }
+        Ms += Stall();
         if (outBytes.Count == 0) return;
+        if (SplitAnswers && outBytes.Count > 2)
+        {
+            // As in the first real log: 26 00 first, the rest later.
+            _rx.Enqueue(new PassThruMsg(outBytes.Take(2).ToArray(), 0));
+            outBytes.RemoveRange(0, 2);
+        }
         if (OneMessagePerByte) foreach (byte b in outBytes) _rx.Enqueue(new PassThruMsg(new[] { b }, 0));
         else _rx.Enqueue(new PassThruMsg(outBytes.ToArray(), 0));
     }
 
+    public bool SplitAnswers = false;
+
     public PassThruMsg? Read(uint c, uint timeoutMs)
     {
+        double stall = Stall();
+        if (stall > 0) { Ms += stall; if (stall > timeoutMs) return null; }   // came back too late to look
         if (_rx.Count > 0 && _ready <= Ms + timeoutMs) { Ms = Math.Max(Ms, _ready); return _rx.Dequeue(); }
         Ms += timeoutMs;
         return null;

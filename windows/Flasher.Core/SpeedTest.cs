@@ -44,51 +44,42 @@ public sealed class SpeedTest(Pcm pcm, byte[]? reference, Action<string> log, Ac
 
         _missRate = start.Misses / (double)Math.Max(1, start.Bytes + start.Misses);
         MethodResult best = start;
-        void Try(ReadMethod m)
+        bool Try(ReadMethod m)
         {
             MethodResult r = Probe(m, Quick, cancel);
-            if (r.Correct && (!best.Correct || r.MsPerByte < best.MsPerByte * Gain)) best = r;
+            bool better = r.Correct && (!best.Correct || r.Typical < best.Typical * Gain);
+            if (better) best = r;
+            return better;
         }
 
-        Try(new ReadMethod("Quick send", QuickSend: true));
-        Try(new ReadMethod("Quick send, fine clock", QuickSend: true, FineClock: true));
-        if (!best.Method.FineClock) Try(new ReadMethod("Fine clock", FineClock: true));
+        // The cable's own waiting times made most of the difference on the first real run, so its winner comes first.
+        var known = ch.DefaultTimers.Where(d => ReadMethod.FirstRun.TryGetValue(d.Key, out uint v) && v < d.Value)
+            .Select(d => new KeyValuePair<uint, uint>(d.Key, ReadMethod.FirstRun[d.Key])).ToList();
+        if (known.Count > 0) Try(ReadMethod.AsBefore.With("Known good", known));
+        ReadMethod basis = best.Method;
+        string stem = basis == ReadMethod.AsBefore ? "" : basis.Name + ", ";
+        Try(basis with { Name = stem + "fine clock", FineClock = true });
+        Try(best.Method with { Name = stem + (best.Method.FineClock ? "fine clock, " : "") + "quick send", QuickSend = true });
 
-        if (ch.DefaultTimers.Count > 0)
-        {
-            // All cable timers down together, a step at a time, until one step fails.
-            ReadMethod from = best.Method;
-            bool failed = false;
-            foreach (uint ms in new uint[] { 20, 10, 5, 2 })
+        // Then each cable timer down on its own, on top of the best so far.
+        foreach (uint id in ReadMethod.TimerIds)
+            foreach (uint ms in new uint[] { 10, 5, 2 })
             {
-                var change = ch.DefaultTimers.Where(d => d.Value > ms).Select(d => new KeyValuePair<uint, uint>(d.Key, ms)).ToList();
-                if (change.Count == 0) continue;
-                Try(from.With($"Cable waits {ms} ms", change));
-                failed = !Results[Results.Count - 1].Correct;
-                if (failed) break;
+                if (!ch.DefaultTimers.TryGetValue(id, out uint normal)) break;
+                uint current = best.Method.Timers != null && best.Method.Timers.TryGetValue(id, out uint c) ? c : normal;
+                if (current <= ms) continue;
+                if (!Try(best.Method.With($"{ReadMethod.TimerName(id)} = {ms} ms", new[] { new KeyValuePair<uint, uint>(id, ms) }))) break;
             }
-            // Something needed its time. Find out which timers can still come down one by one.
-            if (failed)
-                foreach (uint id in ReadMethod.TimerIds)
-                    foreach (uint ms in new uint[] { 10, 5, 2 })
-                    {
-                        if (!ch.DefaultTimers.TryGetValue(id, out uint normal)) break;
-                        uint current = best.Method.Timers != null && best.Method.Timers.TryGetValue(id, out uint c) ? c : normal;
-                        if (current <= ms) continue;
-                        MethodResult before = best;
-                        Try(best.Method.With($"{ReadMethod.TimerName(id)} = {ms} ms", new[] { new KeyValuePair<uint, uint>(id, ms) }));
-                        if (best == before) break;
-                    }
-        }
 
-        // The winner must also read all 256 test bytes without a miss, or the next one gets its turn.
-        var good = new List<ReadMethod>();
-        foreach (MethodResult r in Results.Where(r => r.Correct && r.Method != ReadMethod.AsBefore).OrderBy(r => r.MsPerByte).ToList())
+        // 48 bytes on a busy laptop are a rough measure. The best three run all 256 test bytes; that decides.
+        var final = new List<MethodResult>();
+        foreach (MethodResult r in Results.Where(r => r.Correct && r.Method != ReadMethod.AsBefore && (!start.Correct || r.Typical < start.Typical)).OrderBy(r => r.Typical).ToList())
         {
-            if (start.Correct && r.MsPerByte >= start.MsPerByte) continue;
-            if (good.Count == 0 && !Probe(r.Method, 256, cancel).Correct) continue;
-            good.Add(r.Method);
+            if (final.Count == 3) break;
+            MethodResult f = Probe(r.Method, 256, cancel);
+            if (f.Correct) final.Add(f);
         }
+        List<ReadMethod> good = final.OrderBy(r => r.MsPerByte).Select(r => r.Method).ToList();
         good.Add(ReadMethod.AsBefore);
         ch.Use(good[0]);
         log("speed test: using \"" + good[0].Name + "\"");
@@ -104,17 +95,20 @@ public sealed class SpeedTest(Pcm pcm, byte[]? reference, Action<string> log, Ac
         ch.ResetTiming();
         try { ch.Use(m); }
         catch (PassThruException e) when (e.Code != J2534.ERR_NOT_CONNECTED) { note = "cable refused the setting: " + e.Message; }
-        int misses = 0, allowed = m == ReadMethod.AsBefore ? 8 : Math.Max(count > Quick ? 3 : 1, (int)(2 * _missRate * count));
+        int misses = 0, allowed = m == ReadMethod.AsBefore ? 8 : Math.Max(3, (int)(2 * _missRate * count));
         double t0 = ch.NowMs();
         while (note.Length == 0 && n < count)
         {
             cancel.ThrowIfCancellationRequested();
-            int v;
+            int v, lost = pcm.LostEchoes;
             try { v = pcm.TryByte(Address(n)); }
             catch (KeyCycleException) { v = -1; }   // harmless here: no test address byte is a command
             if (v < 0)
             {
-                if (++misses > allowed) note = $"{misses} missed answers in {n + misses} tries";
+                misses++;
+                // Missing echoes under a changed setting: the cable now talks faster than the engine computer listens.
+                if (m != ReadMethod.AsBefore && pcm.LostEchoes > lost) note = $"request not received whole at byte {n + 1}";
+                else if (misses > allowed) note = $"{misses} missed answers in {n + misses} tries";
                 else pcm.Resync();
                 continue;
             }
@@ -125,7 +119,9 @@ public sealed class SpeedTest(Pcm pcm, byte[]? reference, Action<string> log, Ac
         double took = ch.NowMs() - t0;
         bool ok = note.Length == 0;
         double each = took / Math.Max(1, n);
-        var r = new MethodResult(m, ok, each, n, ok ? (count == 256 ? "confirmed on 256 bytes" : "") : note, misses);
+        // The median ignores the odd moment in which the laptop hung. Missed answers cost real time and stay in.
+        double typical = ch.Percentile(0.5) + misses * 1000.0 / Math.Max(1, n);
+        var r = new MethodResult(m, ok, each, n, ok ? (count == 256 ? "confirmed on 256 bytes" : "") : note, misses, typical);
         Results.Add(r);
         log($"speed test: {m.Name}: {(ok ? "correct" : "NOT USABLE, " + note)}, {each:0.0} ms/byte over {n} bytes, {misses} missed, {ch.Transactions} round trips "
             + $"(send {ch.WriteMs / Math.Max(1, ch.Transactions):0.0}, wait {ch.WaitMs / Math.Max(1, ch.Transactions):0.0}; "

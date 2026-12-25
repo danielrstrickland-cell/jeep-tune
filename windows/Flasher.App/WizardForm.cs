@@ -27,7 +27,9 @@ public sealed class WizardForm : Form
     private int _repeatLimit = ReadJob.TroubleLimit;
     private ReadStats? _stats;
     private RunResult? _result;
-    private DateTime _runStart;
+    private DateTime _runStart, _loadAt, _loadLogged;
+    private readonly HostLoad _load = new();
+    private string _laptop = "";
     private readonly Queue<(DateTime At, int Done)> _recent = new();
     private string _logPath = "";
     private readonly StringBuilder _unsaved = new();
@@ -68,7 +70,7 @@ public sealed class WizardForm : Form
 
     public WizardForm()
     {
-        Text = "Jeep Flasher 0.3";
+        Text = "Jeep Flasher 0.4";
         Font = new Font("Tahoma", 8.25f);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -224,17 +226,17 @@ public sealed class WizardForm : Form
         _bar.Maximum = Pcm.FlashSize;
         _bar.Style = ProgressBarStyle.Blocks;
         p.Controls.Add(_bar);
-        _readStatus.SetBounds(40, 82, 480, 132);
+        _readStatus.SetBounds(40, 82, 480, 146);
         _readStatus.Font = new Font("Courier New", 8.25f);
         _readStatus.UseMnemonic = false;
         p.Controls.Add(_readStatus);
-        Btn(_startStop, "&Start", 40, 220, (_, _) => StartOrStopRead(_secondPending));
-        Btn(_showResult, "Show &results", 122, 220, (_, _) => ShowResult());
+        Btn(_startStop, "&Start", 40, 231, (_, _) => StartOrStopRead(_secondPending));
+        Btn(_showResult, "Show &results", 122, 231, (_, _) => ShowResult());
         _showResult.Width = 100;
         _showResult.Enabled = false;
         p.Controls.AddRange(new Control[] { _startStop, _showResult });
-        Para(p, "Start runs a speed test, then reads with the fastest correct method. If the cable drops out it connects again by itself. "
-                + "You can stop at any time; it picks up there next time. Keep the key ON and do not start the engine.", 40, 252, 480, 42);
+        Para(p, "Start runs a speed test, then the read. You can stop at any time; it continues from there. "
+                + "Keep the key ON and do not start the engine.", 40, 260, 480, 42);
         AddBody(p, "Read the Engine Computer", "All 256 KB are read one byte at a time. The time left is measured while it runs.");
 
         // 5 verify
@@ -313,7 +315,7 @@ public sealed class WizardForm : Form
             _readStatus.Text = LiveText(new ReadStats
             {
                 Doing = "Reading (EXAMPLE PICTURE)", MethodName = "Example method", Done = 96000, StartedAt = 9216, Compared = 96000, Millivolts = 12400,
-            }, TimeSpan.FromMinutes(100), 100);
+            }, TimeSpan.FromMinutes(100), 100, "50% busy (this program 5%), 1600 of 1600 MHz");
         }
         _next.Enabled = true;
     }
@@ -499,7 +501,7 @@ public sealed class WizardForm : Form
 
     private static string Folder()
     {
-        string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "JeepFlasher");
+        string dir = SaveFolder.Choose(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), AppDomain.CurrentDomain.BaseDirectory);
         Directory.CreateDirectory(dir);
         return dir;
     }
@@ -508,7 +510,9 @@ public sealed class WizardForm : Form
     private string PickPath(string suffix)
     {
         string dir = Folder(), stem = $"pcm-{_part}-{suffix}";
-        string? part = Directory.GetFiles(dir, stem + "*.bin.part").OrderBy(f => f).FirstOrDefault();
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string[] more = home.Length == 0 ? Array.Empty<string>() : new[] { Path.Combine(home, "Desktop"), Path.Combine(home, "Downloads"), Path.Combine(home, "Documents") };
+        string? part = SaveFolder.FindPart(dir, AppDomain.CurrentDomain.BaseDirectory, more, stem);
         if (part != null) return part[..^5];
         for (int n = 1; ; n++)
         {
@@ -523,9 +527,10 @@ public sealed class WizardForm : Form
         _imagePath = PickPath("read");
         _readFile.Text = "Saved to: " + _imagePath;
         int saved = _pcm == null ? 0 : new ReadJob(_pcm, _imagePath).Saved();
+        if (saved > 0) Log($"unfinished read found: {_imagePath}.part, {saved:N0} bytes");
         _bar.Value = saved;
         _readStatus.Text = saved > 0
-            ? $"An earlier read stopped at {saved * 100 / Pcm.FlashSize}%. Click Start to continue it."
+            ? $"An earlier read stopped at {saved:N0} bytes ({saved * 100.0 / Pcm.FlashSize:0.0}%). Click Start to continue it."
             : "Click Start to begin.";
         _startStop.Text = "&Start";
     }
@@ -551,7 +556,7 @@ public sealed class WizardForm : Form
     private static string Span(TimeSpan t) => $"{(int)t.TotalHours}:{t:mm\\:ss}";
 
     /// <param name="msPerByte">Speed over about the last minute, 0 = not known yet.</param>
-    private static string LiveText(ReadStats s, TimeSpan elapsed, double msPerByte)
+    private static string LiveText(ReadStats s, TimeSpan elapsed, double msPerByte, string laptop)
     {
         double quiet = s.SecondsSinceGood;
         string left = msPerByte > 0 ? "about " + Span(TimeSpan.FromMilliseconds((Pcm.FlashSize - s.Done) * msPerByte)) + " at this speed" : "measuring";
@@ -563,7 +568,8 @@ public sealed class WizardForm : Form
              + $"Last reply: {(quiet < 2 ? "just now" : $"{quiet:0} seconds ago")}\n"
              + $"Repeats:    {s.Retries}    Misreads: {s.Misreads}    Reconnects: {s.Reconnects}\n"
              + $"Jeep:       {(s.Millivolts > 0 ? $"{s.Millivolts / 1000.0:0.0} V{(s.Millivolts < 12000 ? "  LOW, use a charger" : "")}" : "-")}\n"
-             + (s.Compared < 0 ? "Backup:     no file chosen" : $"Backup:     {s.Compared:N0} bytes compared, {s.Differences:N0} differ");
+             + (s.Compared < 0 ? "Backup:     no file chosen" : $"Backup:     {s.Compared:N0} bytes compared, {s.Differences:N0} differ")
+             + (laptop.Length > 0 ? "\nLaptop:     " + laptop : "");
     }
 
     /// <summary>Once a second: shows the worker's numbers. Labels repaint only when their text changes.</summary>
@@ -580,7 +586,13 @@ public sealed class WizardForm : Form
             var (at, was) = _recent.Peek();
             if (done > was && (now - at).TotalSeconds >= 3) ms = (now - at).TotalMilliseconds / (done - was);
         }
-        string text = LiveText(_stats, now - _runStart, ms);
+        if ((now - _loadAt).TotalSeconds >= 5)
+        {
+            _loadAt = now;
+            _laptop = _load.Sample();
+            if (_laptop.Length > 0 && (now - _loadLogged).TotalSeconds >= 60) { _loadLogged = now; LogQuiet("laptop: " + _laptop); }
+        }
+        string text = LiveText(_stats, now - _runStart, ms, _laptop);
         if (_readStatus.Text != text) _readStatus.Text = text;
         int bar = Math.Min(done, _bar.Maximum);
         if (_bar.Value != bar) _bar.Value = bar;
@@ -601,6 +613,13 @@ public sealed class WizardForm : Form
         foreach (string n in new[] { "Quick send", "Quick send, fine clock", "Cable waits 20 ms", "Cable waits 10 ms", "Example B", "Cable waits 2 ms", "T4 = 10 ms", "T4 = 5 ms", "T1 = 10 ms", "T1 = 5 ms", "T3 = 10 ms", "T3 = 5 ms", "T2 = 10 ms", "T5 = 10 ms" })
             r.Speeds.Add(new MethodResult(new ReadMethod(n), n != "Cable waits 2 ms", 100, 48, ""));
         return new ResultsForm(r, new Rectangle(0, 0, 1024, 738));
+    }
+
+    /// <summary>One step ahead of other programs while reading. This program mostly waits, so it takes little from them.</summary>
+    private static void Boost(bool on)
+    {
+        try { using var me = System.Diagnostics.Process.GetCurrentProcess(); me.PriorityClass = on ? System.Diagnostics.ProcessPriorityClass.AboveNormal : System.Diagnostics.ProcessPriorityClass.Normal; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { /* then without */ }
     }
 
     [DllImport("kernel32.dll")]
@@ -630,10 +649,14 @@ public sealed class WizardForm : Form
         _stats = stats;
         _runStart = DateTime.Now;
         _recent.Clear();
+        _load.Sample();
+        _loadAt = _runStart;
+        _loadLogged = default;
+        _laptop = "";
         byte[]? reference = _reference;
         UpdateButtons();
         ShowLive();
-        Log($"read started: {path}, backup file {(reference == null ? "not chosen" : "chosen")}, {Environment.OSVersion}, program 0.3");
+        Log($"read started: {path}, backup file {(reference == null ? "not chosen" : "chosen")}, {Environment.OSVersion}, program 0.4");
         Task.Run(() =>
         {
             string status;
@@ -642,6 +665,9 @@ public sealed class WizardForm : Form
             try
             {
                 SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);   // keep the laptop awake
+                Boost(true);
+                stats.Doing = "Checking how busy the laptop is";
+                Log("busiest programs: " + HostLoad.Busiest(3000, token));
                 Pcm pcm = _relink || link.Pcm == null ? link.Reconnect(token, stats) : link.Pcm;
                 _relink = false;
                 stats.Done = stats.StartedAt = new ReadJob(pcm, path) { Stats = stats }.Saved();
@@ -654,7 +680,7 @@ public sealed class WizardForm : Form
                         try { _methods = test.Run(token); }
                         finally { _repeatLimit = test.RepeatLimit; _speeds.Clear(); _speeds.AddRange(test.Results); }
                     }
-                    catch (Exception e) when (e is PassThruException)
+                    catch (Exception e) when (e is PassThruException || e is LinkException && e is not KeyCycleException)
                     {
                         Log("speed test: link lost: " + e.Message);
                         pcm = link.Reconnect(token, stats);
@@ -693,7 +719,7 @@ public sealed class WizardForm : Form
                 status = "The read stopped: " + e.Message + "\nWhat was read is kept. Save the log, then click Start to go on.";
                 Log("read failed, unforeseen: " + e);
             }
-            finally { SetThreadExecutionState(ES_CONTINUOUS); }
+            finally { SetThreadExecutionState(ES_CONTINUOUS); Boost(false); }
             BeginInvoke(() =>
             {
                 _busy = false;

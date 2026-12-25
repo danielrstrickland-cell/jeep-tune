@@ -12,20 +12,23 @@ public enum AnswerShape
     Echo,
     /// <summary>HH MM LL VV.</summary>
     AddressOnly,
-    /// <summary>Request bytes sent one at a time, each echo checked, then VV.</summary>
-    ByteByByte,
 }
 
 /// <summary>
 /// Reads the JTEC engine computer with SCI command 26 (read one flash byte), the same command Jeep Tune used for the
 /// stock backup. This is the only command the class can send. After a bad answer it also sends 00 bytes, see <see cref="Resync"/>.
+/// A request always goes to the cable as ONE 4-byte message, and the cable sends it out by itself. It is never sent byte by
+/// byte: the engine computer drops a request that pauses too long, and would take the next address byte as a new command.
 /// </summary>
 public sealed class Pcm(SciChannel sci)
 {
     public const int FlashSize = 0x40000;
     public const int PartNumberAddr = 0x273F;
-    // Per-byte read timeout. Generous for slow hosts/links: observed round trips on a Pentium-M host were ~0.8 s.
-    private const int TimeoutMs = 1200;
+    // How long the line must be silent before an answer counts as missed. A slow laptop hands answers over 1-2 s late.
+    private const int TimeoutMs = 2500;
+    // Longer than the engine computer keeps a half-received request. Its code counts one down after every byte (0x12E06) and
+    // then clears it; in the log of 2026-12-25 one was gone after a gap of about 1 s.
+    private const int SilenceMs = 2000;
 
     public AnswerShape? Shape { get; private set; }
 
@@ -46,34 +49,29 @@ public sealed class Pcm(SciChannel sci)
         {
             case AnswerShape.Echo:
                 return rx.Length == 5 && rx.AsSpan(0, 4).SequenceEqual(rq) ? rx[4] : -1;
-            case AnswerShape.AddressOnly:
-                return rx.Length == 4 && rx.AsSpan(0, 3).SequenceEqual(rq.AsSpan(1, 3)) ? rx[3] : -1;
             default:
-                return -1;
+                return rx.Length == 4 && rx.AsSpan(0, 3).SequenceEqual(rq.AsSpan(1, 3)) ? rx[3] : -1;
         }
     }
 
     private int ReadOnce(int addr, AnswerShape shape)
     {
         byte[] rq = Request(addr);
-        if (shape == AnswerShape.ByteByByte)
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                bool last = i == 3;
-                byte[] rx = sci.Transact(new[] { rq[i] }, last ? 2 : 1, TimeoutMs);
-                if (rx.Length < 1 || rx[0] != rq[i]) return -1;
-                if (last) return rx.Length == 2 ? rx[1] : -1;
-                if (rx.Length != 1) return -1;
-            }
-            return -1;
-        }
         byte[] all = sci.Transact(rq, shape == AnswerShape.Echo ? 5 : 4, TimeoutMs);
         // Something came back but no 26: the command byte itself was lost, so the address bytes may have been read as a command.
         if (shape == AnswerShape.Echo && all.Length > 0 && Array.IndexOf(all, (byte)0x26) < 0)
             throw new KeyCycleException($"garbled answer at 0x{addr:X5} ({SciChannel.Hex(all)}). Turn the key OFF, wait 10 seconds, turn it ON, then start again");
-        return Parse(all, addr, shape);
+        int v = Parse(all, addr, shape);
+        int echo = shape == AnswerShape.Echo ? 4 : 3;
+        if (v < 0 && !(all.Length >= echo && all.AsSpan(0, echo).SequenceEqual(rq.AsSpan(4 - echo)))) LostEchoes++;
+        return v;
     }
+
+    /// <summary>
+    /// Answers in which the request itself did not come back whole: bytes may have been lost on the way to the engine computer.
+    /// A cable setting that does this is too fast and must not be used any longer.
+    /// </summary>
+    public int LostEchoes { get; private set; }
 
     /// <summary>Requests that had to be repeated since this connection was made.</summary>
     public int Retries { get; private set; }
@@ -82,16 +80,21 @@ public sealed class Pcm(SciChannel sci)
     public int TryByte(int addr) => ReadOnce(addr, Shape ?? throw new InvalidOperationException("run the link test first"));
 
     /// <summary>
-    /// Clears a half-received request out of the engine computer. Without this, the bytes of the NEXT request would finish
-    /// the old one and its leftover address bytes could be taken as commands (24, 27, 28 and 29 write memory).
-    /// From the 56041519AE code (dispatcher 0x0C958): 26 takes 3 more bytes, so three 00s always finish it, as a read of a
-    /// real address; and with nothing pending, a byte below 10 is echoed as 00 and ignored.
+    /// Makes sure the engine computer is not holding a half-received request. Otherwise the bytes of the NEXT request would
+    /// finish the old one and its leftover address bytes could be taken as commands (24, 27, 28 and 29 write memory).
+    /// First silence, for longer than it keeps one. Only then three 00s in one message: idle, it answers each with 00 and
+    /// ignores it (56041519AE code, dispatcher 0x0C958). Any other answer means it was not idle, so the same again.
     /// </summary>
     public void Resync()
     {
-        sci.Pause(100);
-        for (int i = 0; i < 3; i++) sci.Transact(new byte[] { 0 }, 0, 500, 60);
-        sci.ClearRx();
+        for (int i = 0; i < 3; i++)
+        {
+            sci.Pause(SilenceMs);
+            sci.ClearRx();
+            byte[] rx = sci.Transact(new byte[3], 3, TimeoutMs);
+            sci.ClearRx();
+            if (rx.Length == 0 || rx.Length == 3 && rx.All(b => b == 0)) return;
+        }
     }
 
     /// <summary>One flash byte, up to 3 tries. Needs <see cref="LinkTest"/> first.</summary>
@@ -108,7 +111,6 @@ public sealed class Pcm(SciChannel sci)
         throw new LinkException($"no valid answer for address 0x{addr:X5} after 3 tries");
     }
 
-    // One missed answer must not make the link test give up a form that works: byte by byte costs four round trips per byte.
     private int Patient(int addr, AnswerShape shape)
     {
         int v = -1;
@@ -129,14 +131,18 @@ public sealed class Pcm(SciChannel sci)
         Shape = null;
         Resync();   // an earlier run may have been cut off in the middle of a request
         // Listen until the line goes quiet, so the true answer shape shows in the trace whatever it is.
-        byte[] first = sci.Transact(Request(PartNumberAddr), 0, 1500, 120);
-        AnswerShape[] order =
-            Parse(first, PartNumberAddr, AnswerShape.Echo) >= 0 ? new[] { AnswerShape.Echo, AnswerShape.ByteByByte }
-            : Parse(first, PartNumberAddr, AnswerShape.AddressOnly) >= 0 ? new[] { AnswerShape.AddressOnly, AnswerShape.ByteByByte }
-            : new[] { AnswerShape.ByteByByte };
-        foreach (AnswerShape shape in order)
+        byte[] first = Array.Empty<byte>();
+        AnswerShape? found = null;
+        for (int attempt = 0; attempt < 3 && found == null; attempt++)
         {
-            Resync();
+            byte[] rx = sci.Transact(Request(PartNumberAddr), 0, TimeoutMs, 600);
+            if (rx.Length > 0) first = rx;
+            foreach (AnswerShape s in new[] { AnswerShape.Echo, AnswerShape.AddressOnly })
+                if (found == null && Parse(rx, PartNumberAddr, s) >= 0) found = s;
+            if (found == null) Resync();
+        }
+        if (found is AnswerShape shape)
+        {
             byte[] part = new byte[4];
             bool ok = true;
             for (int i = 0; i < 4 && ok; i++)
@@ -150,7 +156,6 @@ public sealed class Pcm(SciChannel sci)
         }
         throw new LinkException(first.Length == 0
             ? "The engine computer did not answer. Check: key ON, engine off, cable fully seated."
-            : "The engine computer answered, but not in a form that repeats the address, so reads can't be trusted. "
-              + "Save the log and send it in.");
+            : "The engine computer answered, but not cleanly enough to trust. Save the log and send it in.");
     }
 }
