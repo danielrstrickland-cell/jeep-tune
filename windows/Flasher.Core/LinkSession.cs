@@ -32,7 +32,7 @@ public sealed class LinkSession(Func<IPassThru> open, uint protocol, Action<stri
         return Pcm = pcm;
     }
 
-    /// <summary>Keeps trying to reach the same computer: every few seconds at first, then twice a minute, for up to 2 hours.</summary>
+    /// <summary>Keeps trying to reach the same computer: every few seconds at first, then twice a minute, for up to 30 minutes.</summary>
     public Pcm Reconnect(CancellationToken cancel, ReadStats? stats = null)
     {
         byte[] was = Part;
@@ -59,7 +59,7 @@ public sealed class LinkSession(Func<IPassThru> open, uint protocol, Action<stri
             catch (Exception e) when (e is PassThruException || e is LinkException && e is not (KeyCycleException or WrongComputerException))
             {
                 log($"connect try {n}: {e.Message}");
-                if (waited > 2 * 3600 * 1000.0) throw;
+                if (waited > 30 * 60 * 1000.0) throw;
             }
         }
     }

@@ -233,7 +233,8 @@ Key ON, engine OFF. Laptop on its charger; a battery charger on the Jeep is a go
    each one's speed. A method that gives a wrong byte, or that makes a request arrive incomplete, is not used. If a method starts failing during the read, a slower one takes over.
    **Backup file...** (optional) picks your dongle backup: every byte is compared with it as it comes in, and a byte that differs is
    read twice more. The file is only compared, never copied from. If the cable or key drops out, the wizard keeps trying to
-   connect again for up to 2 hours and carries on. Below the bar, once a second: what it is doing, speed, time left (measured),
+   connect again for up to 30 minutes and carries on, at most 10 times in one run. Below 12.0 V for about 30 seconds it saves and
+   stops. The key stays ON then and keeps draining the battery, so a long read needs a charger on the Jeep. Below the bar, once a second: what it is doing, speed, time left (measured),
    last reply, repeats, Jeep volts (read every 10 seconds), and how busy and how fast the laptop's processor is. At the end a large **results** screen shows it all for one photo.
    The log saves itself next to the program (or in the save folder).
    All 256 KB are read one byte at a time with SCI command 26 (the same command Jeep Tune used for the stock backup), 3 tries per

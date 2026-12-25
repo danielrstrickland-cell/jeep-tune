@@ -28,6 +28,12 @@ public sealed class ReadJob(Pcm pcm, string path)
     private const int TimingEvery = 2048;     // one timing line per 2 KB: about 128 lines for a whole read
     public const int TroubleLimit = 12;      // repeats within one timing block before a slower method is used; one misread is enough
 
+    /// <summary>Below this the read saves and stops, as the dongle app does. Three readings in a row, about 30 seconds.</summary>
+    public const double StopVolts = 12.0;
+    /// <summary>Connections made again in one run before it stops: a link that keeps dropping needs a person.</summary>
+    public const int MaxReconnects = 10;
+
+    private int _low;
     private Pcm _pcm = pcm;
     private int _method, _retriesSeen, _lostSeen, _trouble;
 
@@ -40,6 +46,8 @@ public sealed class ReadJob(Pcm pcm, string path)
     /// <summary>Makes a new connection to the same computer after the link was lost. Null = stop instead.</summary>
     public Func<CancellationToken, Pcm>? Recover { get; init; }
     public Action<string>? Log { get; init; }
+    /// <summary>Seconds between two looks at the battery.</summary>
+    public double VoltsEvery { get; init; } = 10;
 
     public string PartPath => path + ".part";
 
@@ -79,6 +87,7 @@ public sealed class ReadJob(Pcm pcm, string path)
             double diskMs = 0;
             int block = start;
             DateTime volts = DateTime.MinValue;
+            double lowVolts = 0;
             for (int a = start; a < Pcm.FlashSize; a += Chunk)
             {
                 Stats.Doing = "Reading";
@@ -93,10 +102,13 @@ public sealed class ReadJob(Pcm pcm, string path)
                         Stats.Done = from + i + 1;
                         Stats.Good();
                     }
-                    if ((DateTime.UtcNow - volts).TotalSeconds >= 10)
+                    if ((DateTime.UtcNow - volts).TotalSeconds >= VoltsEvery)
                     {
-                        Stats.Millivolts = (int)(_pcm.Channel.BatteryVolts() * 1000);
+                        double v = _pcm.Channel.BatteryVolts();
+                        Stats.Millivolts = (int)(v * 1000);
                         volts = DateTime.UtcNow;
+                        _low = v < StopVolts ? _low + 1 : 0;
+                        if (_low >= 3) lowVolts = v;
                     }
                 }, img, a, cancel);
                 var disk = Stopwatch.StartNew();
@@ -105,6 +117,8 @@ public sealed class ReadJob(Pcm pcm, string path)
                 diskMs += disk.Elapsed.TotalMilliseconds;
                 int done = a + Chunk;
                 progress?.Invoke(done);
+                if (lowVolts > 0 && done < Pcm.FlashSize)   // after the chunk is on the disk
+                    throw new LowBatteryException($"Jeep battery at {lowVolts:0.0} V. Turn the key OFF and charge it.");
                 if (done - block < TimingEvery) continue;
                 SciChannel ch = _pcm.Channel;
                 int bytes = done - block;
@@ -206,7 +220,7 @@ public sealed class ReadJob(Pcm pcm, string path)
                 work();
                 return;
             }
-            catch (Exception e) when (Recover != null && failures < 20
+            catch (Exception e) when (Recover != null && failures < 20 && Stats.Reconnects < MaxReconnects
                 && (e is PassThruException || e is LinkException && e is not (KeyCycleException or WrongComputerException)))
             {
                 Log?.Invoke("link lost: " + e.Message);
@@ -216,6 +230,9 @@ public sealed class ReadJob(Pcm pcm, string path)
         }
     }
 }
+
+/// <summary>The Jeep's battery ran low; what was read is saved.</summary>
+public sealed class LowBatteryException(string message) : LinkException(message);
 
 /// <summary>The computer on the cable is not the one the saved bytes came from.</summary>
 public sealed class WrongComputerException(string message) : LinkException(message);

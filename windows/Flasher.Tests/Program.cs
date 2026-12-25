@@ -339,6 +339,42 @@ try
         byte[] img = new ReadJob(pcm, Path.Combine(rdir, "c.bin")) { Stats = stats, Reference = old, Methods = quick }.Run(null, default);
         Check(img.AsSpan().SequenceEqual(rom) && stats.Differences == 2 && stats.Misreads == 0, $"true differences are reported, not copied ({stats.Differences})");
     }
+    // Unattended: a low battery stops the read with everything saved; one low reading does not.
+    {
+        var sim = SlowCable();
+        var log = new List<string>();
+        LinkSession s = Session(sim, log);
+        Pcm pcm = s.Connect();
+        pcm.Channel.Trace = null;
+        string path = Path.Combine(rdir, "low.bin");
+        ReadJob Job(Pcm p) => new(p, path) { Methods = quick, VoltsEvery = 0, Recover = c => s.Reconnect(c), Log = log.Add };
+        var e = Throws<LowBatteryException>(() => Job(pcm).Run(d => sim.Millivolts = d is 4096 or >= 8192 ? 11900u : 12400u, default), "low battery stops the read");
+        Check(new FileInfo(path + ".part").Length == 8192 + 3 * 256 && e != null && e.Message.Contains("11.9 V"), $"saved up to the stop: {new FileInfo(path + ".part").Length}");
+        Check(File.ReadAllBytes(path + ".part").AsSpan().SequenceEqual(rom.AsSpan(0, 8192 + 3 * 256)), "saved bytes are true");
+        sim.Millivolts = 12600;
+        Check(Job(pcm).Run(null, default).AsSpan().SequenceEqual(rom), "goes on after charging");
+    }
+    // Unattended: a link that keeps dropping stops after 10 new connections. A reply without the 26 stops at once.
+    {
+        var sim = SlowCable();
+        LinkSession s = Session(sim, new());
+        Pcm pcm = s.Connect();
+        pcm.Channel.Trace = null;
+        var stats = new ReadStats();
+        var job = new ReadJob(pcm, Path.Combine(rdir, "drop.bin")) { Stats = stats, Methods = quick, Recover = c => { sim.PlugIn(); return s.Reconnect(c); } };
+        Throws<PassThruException>(() => job.Run(_ => sim.UnplugAfter = sim.Requests + 100, default), "a link that keeps dropping stops the read");
+        Check(stats.Reconnects == ReadJob.MaxReconnects, $"after {stats.Reconnects} new connections");
+
+        sim = SlowCable();
+        s = Session(sim, new());
+        pcm = s.Connect();
+        pcm.Channel.Trace = null;
+        int before = 0;
+        stats = new ReadStats();
+        job = new ReadJob(pcm, Path.Combine(rdir, "no26.bin")) { Stats = stats, Methods = quick, Recover = c => s.Reconnect(c) };
+        Throws<KeyCycleException>(() => job.Run(d => { if (d == 1024) { sim.EchoCommand = false; before = sim.Requests; } }, default), "a reply without the 26 stops the read");
+        Check(sim.Requests == before + 1 && stats.Reconnects == 0, "and nothing more is sent");
+    }
     // Another computer after the cable came back.
     {
         byte[] swapped = (byte[])rom.Clone();
