@@ -23,6 +23,13 @@ public sealed class SciChannel : IDisposable
     public string CableVersion { get; private set; } = "";
     public uint Baud { get; private set; }
 
+    // Running timing totals so a caller (the read job) can see where the per-byte time goes without logging every
+    // single transaction. WriteMs = time inside PassThruWriteMsgs; WaitMs = time waiting for and collecting the answer.
+    public double WriteMs { get; private set; }
+    public double WaitMs { get; private set; }
+    public long Transactions { get; private set; }
+    public void ResetTiming() { WriteMs = 0; WaitMs = 0; Transactions = 0; }
+
     public SciChannel(IPassThru pt, uint protocol = J2534.SCI_A_ENGINE)
     {
         if (protocol != J2534.SCI_A_ENGINE && protocol != J2534.SCI_B_ENGINE) throw new ArgumentException("engine SCI only");
@@ -79,7 +86,13 @@ public sealed class SciChannel : IDisposable
     /// </summary>
     public byte[] Transact(byte[] tx, int expect, int timeoutMs, int quietMs = 0)
     {
-        if (tx.Length > 0) _pt.Write(_channel, _protocol, tx, 0, WriteTimeoutMs);   // empty tx = listen only (polling)
+        if (tx.Length > 0)
+        {
+            var w = Stopwatch.StartNew();
+            _pt.Write(_channel, _protocol, tx, 0, WriteTimeoutMs);   // empty tx = listen only (polling)
+            w.Stop();
+            WriteMs += w.Elapsed.TotalMilliseconds;
+        }
         var rx = new List<byte>(expect > 0 ? expect : 16);
         var total = Stopwatch.StartNew();
         var quiet = Stopwatch.StartNew();
@@ -97,6 +110,8 @@ public sealed class SciChannel : IDisposable
             quiet.Restart();
         }
         byte[] got = rx.ToArray();
+        WaitMs += total.Elapsed.TotalMilliseconds;
+        Transactions++;
         Trace?.Invoke($"TX {Hex(tx)} | RX {(got.Length == 0 ? "nothing" : Hex(got))} | {total.ElapsedMilliseconds} ms");
         return got;
     }

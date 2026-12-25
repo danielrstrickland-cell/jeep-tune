@@ -26,6 +26,9 @@ public sealed class Pcm(SciChannel sci)
 
     public AnswerShape? Shape { get; private set; }
 
+    /// <summary>The underlying channel, so a job can read its timing totals.</summary>
+    public SciChannel Channel => sci;
+
     private static byte[] Request(int addr)
     {
         if (addr < 0 || addr >= FlashSize) throw new ArgumentOutOfRangeException(nameof(addr));

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace JeepFlasher.Core;
 
 /// <summary>
@@ -8,6 +10,9 @@ public sealed class ReadJob(Pcm pcm, string path)
 {
     public const int Chunk = 256;
     private const int Overlap = 16;
+    // How often to write a one-line timing summary to the log, in bytes. Big enough that the log stays short
+    // over a full read (~128 lines), small enough that one short run already shows where the per-byte time goes.
+    private const int TimingEvery = 2048;
 
     public string PartPath => path + ".part";
 
@@ -20,7 +25,8 @@ public sealed class ReadJob(Pcm pcm, string path)
     }
 
     /// <param name="progress">Called with bytes done after each chunk.</param>
-    public byte[] Run(Action<int>? progress, CancellationToken cancel)
+    /// <param name="log">Optional: a periodic one-line timing summary (write vs wait vs disk), for finding slow steps.</param>
+    public byte[] Run(Action<int>? progress, CancellationToken cancel, Action<string>? log = null)
     {
         int start = Saved();
         byte[] img = new byte[Pcm.FlashSize];
@@ -37,13 +43,32 @@ public sealed class ReadJob(Pcm pcm, string path)
             f.SetLength(start);
             f.Position = start;
             progress?.Invoke(start);
+            pcm.Channel.ResetTiming();
+            double flushMs = 0;
+            int lastTimingAt = start;
             for (int a = start; a < Pcm.FlashSize; a += Chunk)
             {
                 cancel.ThrowIfCancellationRequested();
                 for (int i = 0; i < Chunk; i++) img[a + i] = pcm.ReadByte(a + i);
                 f.Write(img, a, Chunk);
+                var fs = Stopwatch.StartNew();
                 f.Flush(true);
-                progress?.Invoke(a + Chunk);
+                fs.Stop();
+                flushMs += fs.Elapsed.TotalMilliseconds;
+                int done = a + Chunk;
+                progress?.Invoke(done);
+                if (log != null && done - lastTimingAt >= TimingEvery)
+                {
+                    SciChannel ch = pcm.Channel;
+                    int bytes = done - lastTimingAt;
+                    double perByte = (ch.WriteMs + ch.WaitMs + flushMs) / bytes;
+                    log($"timing @0x{done:X5}: {perByte:0} ms/byte over {bytes} bytes " +
+                        $"(write {ch.WriteMs / bytes:0.0}, wait {ch.WaitMs / bytes:0.0}, disk {flushMs / bytes:0.0} ms/byte; " +
+                        $"{ch.Transactions} round trips)");
+                    ch.ResetTiming();
+                    flushMs = 0;
+                    lastTimingAt = done;
+                }
             }
         }
         Compat.MoveReplace(PartPath, path);

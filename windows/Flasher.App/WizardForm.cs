@@ -210,7 +210,7 @@ public sealed class WizardForm : Form
         Para(p, "You can stop at any time. The wizard keeps what it has and picks up there next time, "
                 + "even after the laptop was closed or the cable came out.\n\n"
                 + "Keep the key ON and do not start the engine while it reads.", 40, 196, 480, 70);
-        AddBody(p, "Read the Engine Computer", "All 256 KB are read one byte at a time. Expect roughly one to two hours.");
+        AddBody(p, "Read the Engine Computer", "All 256 KB are read one byte at a time, so it is slow. Once it is under way the screen shows a live time estimate. It resumes where it stops, so a dropped cable or a closed lid never means starting over.");
 
         // 5 verify
         p = NewPanel();
@@ -488,7 +488,7 @@ public sealed class WizardForm : Form
                     int got = done - startAt;
                     string eta = got > 2048 ? TimeSpan.FromSeconds((Pcm.FlashSize - done) * secs / got).ToString(@"h\:mm\:ss") : "working it out";
                     _readStatus.Text = $"{done:N0} of {Pcm.FlashSize:N0} bytes  ({done * 100 / Pcm.FlashSize}%)\nTime left: {eta}";
-                }), token);
+                }), token, line => BeginInvoke(() => Log(line)));
                 status = "Read complete. Click Next to verify it.";
                 Log("read complete");
             }
