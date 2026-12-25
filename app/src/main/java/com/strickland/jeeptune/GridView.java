@@ -17,7 +17,7 @@ import com.strickland.jeeptune.core.Units;
 
 /** Native 2D heat map of a table: coloured cells with their values, pinch zoom, pan, tap, pen hover. Canvas only. */
 final class GridView extends View {
-    private static final int BG = 0xFF0E1217, FG = 0xFFC9D3DD, REPLAY = 0xFFFF4D4D, LIVE = 0xFF35D0BA;
+    private static final int REPLAY = 0xFFFF4D4D, LIVE = 0xFF35D0BA;
 
     private final float dp;
     private final Paint fill = new Paint(), txt = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
@@ -141,7 +141,7 @@ final class GridView extends View {
 
     @Override
     protected void onDraw(Canvas cv) {
-        cv.drawColor(BG);
+        cv.drawColor(Ui.STAGE);
         if (!ready()) return;
         float cw = cw(), ch = ch(), left = lm(), top = tm();
         double span = hi - lo;
@@ -150,32 +150,32 @@ final class GridView extends View {
         float ts = Math.min(ch * 0.4f, cw * 0.26f);
         boolean drawText = ts >= 8 * dp;
         txt.setTextSize(Math.min(ts, 18 * dp));
-        txt.setColor(FG);
+        txt.setColor(Ui.AXIS);
         int c0 = Math.max(0, (int) Math.floor(-panX / cw)), c1 = Math.min(t.cols - 1, (int) Math.floor((getWidth() - left - panX) / cw));
         int r0 = Math.max(0, (int) Math.floor(-panY / ch)), r1 = Math.min(t.rows - 1, (int) Math.floor((getHeight() - top - panY) / ch));
-        float gap = Math.max(1f, dp * 0.75f);
+        float gap = Math.max(2f, 2 * dp), round = Math.min(5 * dp, ch * 0.18f);
         for (int r = r0; r <= r1; r++) {
             for (int c = c0; c <= c1; c++) {
                 float x = left + panX + c * cw, y = top + panY + r * ch;
                 double f = showHits && hits != null ? Math.sqrt(hits[r][c] / (double) maxHits) : (span <= 0 ? 0 : (t.val[r][c] - lo) / span);
                 int col = Ramp.argb(f);
                 fill.setColor(col);
-                cv.drawRect(x + gap / 2, y + gap / 2, x + cw - gap / 2, y + ch - gap / 2, fill);
+                cv.drawRoundRect(x + gap / 2, y + gap / 2, x + cw - gap / 2, y + ch - gap / 2, round, round, fill);
                 if (drawText) {
-                    txt.setColor(f > 0.62 ? 0xFFFFFFFF : 0xFF1A1206);
+                    txt.setColor(Ui.on(col));
                     String s = showHits && hits != null ? Integer.toString(hits[r][c]) : Units.format(t.val[r][c], t.unit, t.dec);
                     cv.drawText(s, x + cw / 2, y + ch / 2 + txt.getTextSize() * 0.35f, txt);
                 }
                 if (ref != null && ref.raw[r][c] != t.raw[r][c]) {
                     line.setStrokeWidth(2.5f * dp);
-                    line.setColor(0xFF000000 | (t.val[r][c] > ref.val[r][c] ? Ramp.WARM : Ramp.COOL));
+                    line.setColor(t.val[r][c] > ref.val[r][c] ? Ui.RAISED : Ui.LOWERED);
                     rc.set(x + 2 * dp, y + 2 * dp, x + cw - 2 * dp, y + ch - 2 * dp);
                     cv.drawRect(rc, line);
                 }
             }
         }
-        outline(cv, selR, selC, 0xFFFFFFFF, 2f);
-        outline(cv, hovR, hovC, 0xFFFFD27A, 3f);
+        outline(cv, selR, selC, Ui.TEXT, 2f);
+        outline(cv, hovR, hovC, Ui.ACC, 3f);
         drawDots(cv);
         cv.restore();
         drawHeaders(cv, cw, ch, left, top);
@@ -217,10 +217,10 @@ final class GridView extends View {
     }
 
     private void drawHeaders(Canvas cv, float cw, float ch, float left, float top) {
-        fill.setColor(BG);
+        fill.setColor(Ui.STAGE);
         cv.drawRect(0, 0, getWidth(), top, fill);
         cv.drawRect(0, 0, left, getHeight(), fill);
-        txt.setColor(FG);
+        txt.setColor(Ui.AXIS);
         txt.setTextSize(Math.min(12 * dp, Math.max(8 * dp, cw * 0.28f)));
         txt.setTextAlign(Paint.Align.CENTER);
         cv.save();
@@ -243,7 +243,7 @@ final class GridView extends View {
         cv.restore();
         txt.setTextAlign(Paint.Align.LEFT);
         txt.setTextSize(11 * dp);
-        txt.setColor(0xFFA3AFBC);
+        txt.setColor(Ui.DIM);
         cv.drawText(t.rowUnit + " ↓  " + t.colUnit + " →", 6 * dp, top - 8 * dp, txt);
         txt.setTextAlign(Paint.Align.CENTER);
     }

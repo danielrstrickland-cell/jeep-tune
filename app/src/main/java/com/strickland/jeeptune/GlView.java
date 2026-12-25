@@ -270,6 +270,8 @@ final class GlView extends GLSurfaceView {
         private final float[] vpf = new float[16];
         private final double[] vp = new double[16], eye = new double[3], tmp = new double[3];
         private FloatBuffer dynBuf = alloc(4096);
+        private Integer[] order;
+        private float[] depth, rects;
 
         private FloatBuffer alloc(int floats) { return ByteBuffer.allocateDirect(floats * 4).order(ByteOrder.nativeOrder()).asFloatBuffer(); }
 
@@ -288,7 +290,8 @@ final class GlView extends GLSurfaceView {
             tex = tx[0];
             meshSeen = -1;       // everything is re-uploaded (new context)
             labelSeen = -1;
-            GLES20.glClearColor(0.055f, 0.071f, 0.09f, 1f);
+            int bg = Ui.STAGE;     // the panel the surface sits in
+            GLES20.glClearColor(((bg >> 16) & 255) / 255f, ((bg >> 8) & 255) / 255f, (bg & 255) / 255f, 1f);
         }
 
         @Override public void onSurfaceChanged(GL10 gl, int w, int h) {
@@ -425,9 +428,13 @@ final class GlView extends GLSurfaceView {
 
             // ghost stock surface: translucent, after everything opaque, no depth writes
             if (ghostOn && hasGhost) {
+                // pushed a little further back than the surface, so it only shows where the two differ
                 GLES20.glDepthMask(false);
+                GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL);
+                GLES20.glPolygonOffset(2f, 2f);
                 GLES20.glUseProgram(progSurf);
                 drawMesh(vbGhost);
+                GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL);
                 GLES20.glDepthMask(true);
             }
 
@@ -470,11 +477,35 @@ final class GlView extends GLSurfaceView {
             if (dynBuf.capacity() < n * 24) dynBuf = alloc(n * 24);
             dynBuf.clear();
             int quads = 0;
-            for (LabelSet.Label l : ls.labels) {
+            SurfaceMesh m = mesh;
+            // block values: nearest first, and one that would run into a value already placed is left out (zoom in to see it)
+            if (order == null || order.length != n) { order = new Integer[n]; depth = new float[n]; rects = new float[n * 4]; }
+            for (int i = 0; i < n; i++) {
+                LabelSet.Label l = ls.labels.get(i);
+                Mat4Proj.project(vp, l.x, l.y, l.z, tmp);
+                depth[i] = l.row < 0 ? -1f : (float) tmp[2];       // axis and wall labels first, always drawn
+                order[i] = i;
+            }
+            java.util.Arrays.sort(order, (a, b) -> Float.compare(depth[a], depth[b]));
+            int placed = 0;
+            for (int k = 0; k < n; k++) {
+                LabelSet.Label l = ls.labels.get(order[k]);
+                boolean cell = l.row >= 0;
+                if (cell && (m == null || l.row >= m.rows || l.col >= m.cols || m.labelHidden(eye, l.row, l.col))) continue;
                 Mat4Proj.project(vp, l.x, l.y, l.z, tmp);
                 if (tmp[2] <= 0) continue;
                 float x0 = (float) tmp[0] + (shift(l) + l.dx) * 2f / vw, x1 = x0 + l.w * 2f / vw;
                 float y0 = (float) tmp[1] + (-l.h / 2f + l.dy) * 2f / vh, y1 = y0 + l.h * 2f / vh;
+                if (cell) {
+                    float ix = (l.w * 0.08f) * 2f / vw, iy = (l.h * 0.22f) * 2f / vh;     // the text is smaller than its quad
+                    float ax0 = x0 + ix, ax1 = x1 - ix, ay0 = y0 + iy, ay1 = y1 - iy;
+                    boolean clash = false;
+                    for (int j = 0; j < placed && !clash; j++)
+                        clash = ax0 < rects[j * 4 + 2] && ax1 > rects[j * 4] && ay0 < rects[j * 4 + 3] && ay1 > rects[j * 4 + 1];
+                    if (clash) continue;
+                    rects[placed * 4] = ax0; rects[placed * 4 + 1] = ay0; rects[placed * 4 + 2] = ax1; rects[placed * 4 + 3] = ay1;
+                    placed++;
+                }
                 quad(x0, y0, x1, y1, l);
                 quads++;
             }
@@ -573,8 +604,8 @@ final class GlView extends GLSurfaceView {
             "uniform vec3 uEye;\nVARY_IN vec3 vN;\nVARY_IN vec4 vC;\nVARY_IN vec3 vP;\n"
                     + "void main(){ vec3 n=normalize(vN); vec3 v=normalize(uEye-vP); if(dot(n,v)<0.0) n=-n;\n"
                     + " vec3 l=normalize(vec3(-0.4,0.9,0.5));\n"
-                    + " float d=0.28+0.5*max(dot(n,l),0.0)+0.3*max(dot(n,v),0.0);\n"
-                    + " float s=pow(max(dot(reflect(-l,n),v),0.0),24.0)*0.12;\n"
+                    + " float d=mix(0.26,0.40,n.y*0.5+0.5)+0.58*max(dot(n,l),0.0)+0.16*max(dot(n,v),0.0);\n"
+                    + " float s=pow(max(dot(reflect(-l,n),v),0.0),32.0)*0.16;\n"
                     + " FRAG=vec4(vC.rgb*d+vec3(s),vC.a); }\n";
     private static final String LINE_V =
             "uniform mat4 uVP;\nATTR vec3 aPos;\nATTR vec4 aB;\nVARY_OUT vec4 vC;\n"

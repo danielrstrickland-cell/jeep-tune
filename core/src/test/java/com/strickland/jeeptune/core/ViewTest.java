@@ -23,20 +23,36 @@ public class ViewTest {
         byte[] img = CalTest.image(d);
         CalTable t = sparkA(img);
         SurfaceMesh m = SurfaceMesh.build(t, null, null, false, false);
-        T.eq(17 * 9 * SurfaceMesh.FLOATS, m.verts.length, "vertex floats");
-        T.eq(16 * 8 * 6, m.indices.length, "indices");
+        int S = SurfaceMesh.SUB, vr = 16 * S + 1, vc = 8 * S + 1;
+        T.eq(vr, m.vr, "vertex rows");
+        T.eq(vr * vc * SurfaceMesh.FLOATS, m.verts.length, "vertex floats");
+        T.eq((vr - 1) * (vc - 1) * 6, m.indices.length, "indices");
+        T.ok(vr * vc < 32767, "fits 16-bit indices");
         // values rise with row and column, so the slope tilts normals; every normal is unit length with y > 0
-        for (int i = 0; i < 17 * 9; i++) {
+        for (int i = 0; i < vr * vc; i++) {
             int o = i * SurfaceMesh.FLOATS;
             double l = Math.sqrt(m.verts[o + 3] * m.verts[o + 3] + m.verts[o + 4] * m.verts[o + 4] + m.verts[o + 5] * m.verts[o + 5]);
             T.near(1, l, 1e-5, "unit normal");
             T.ok(m.verts[o + 4] > 0, "normal faces up");
         }
         T.ok(m.verts[3] < 0, "height rises with column, so the normal leans back toward -x");
-        // lowest cell pale blue, highest amber
-        T.near(0xE6 / 255.0, m.verts[6], 1e-3, "low colour red");
-        int last = (16 * 9 + 8) * SurfaceMesh.FLOATS;
-        T.near(0xBA / 255.0, m.verts[last + 6], 1e-3, "high colour red");
+        // lowest cell navy, highest coral (the surface ramp), and a cell's own vertex carries its exact height
+        T.near(0x1B / 255.0, m.verts[6], 1e-3, "low colour red");
+        int last = m.vertexOf(16, 8) * SurfaceMesh.FLOATS;
+        T.eq(vr * vc - 1, m.vertexOf(16, 8), "last cell is the last vertex");
+        T.near(0xF2 / 255.0, m.verts[last + 6], 1e-3, "high colour red");
+        int mid = m.vertexOf(7, 4) * SurfaceMesh.FLOATS;
+        T.near(m.y[7][4], m.verts[mid + 1], 1e-6, "cell vertex height");
+        T.near((m.y[7][4] + m.y[7][5]) / 2, m.verts[mid + 2 * SurfaceMesh.FLOATS + 1], 1e-6, "halfway vertex is the bilinear height");
+        T.eq(0xFF1B2A4A, Ramp.surface(-1), "surface ramp low");
+        T.eq(0xFFF2603C, Ramp.surface(2), "surface ramp high");
+        T.eq(0xFF3FB8A0, Ramp.surface(0.55), "surface ramp stop");
+        double[] tk = SurfaceMesh.niceTicks(3, 40);
+        T.eq(java.util.Arrays.toString(new double[]{10, 20, 30, 40}), java.util.Arrays.toString(tk), "round wall values");
+        T.eq("[1.0, 1.5, 2.0]", java.util.Arrays.toString(SurfaceMesh.niceTicks(0.9, 2.2)), "small range");
+        T.eq("[-6.0, -4.0, -2.0, 0.0]", java.util.Arrays.toString(SurfaceMesh.niceTicks(-7, 0)), "negative range");
+        T.eq(0, SurfaceMesh.niceTicks(5, 5).length, "flat table has no ticks");
+        T.ok(m.ticks.length >= 3 && m.ticks.length <= 8 && m.tickY[0] >= 0 && m.tickY[m.ticks.length - 1] <= SurfaceMesh.HEIGHT + 1e-9, "ticks inside the box");
         T.near(SurfaceMesh.HEIGHT, m.verts[last + 1], 1e-5, "highest vertex at full height");
         T.ok(m.ghost == null, "no ghost without compare");
     }
@@ -61,12 +77,13 @@ public class ViewTest {
         SurfaceMesh tint = SurfaceMesh.build(cur, ref, null, false, true);
         T.ok(tint.ghost != null && tint.ghost.length == tint.verts.length, "ghost made");
         T.near(0.3, tint.ghost[9], 1e-6, "ghost alpha 0.3");
-        int o = (3 * 9 + 3) * SurfaceMesh.FLOATS, p = (5 * 9 + 5) * SurfaceMesh.FLOATS;
-        T.ok(tint.verts[o + 6] > plain.verts[o + 6] * 0.9f || tint.verts[o + 8] < plain.verts[o + 8], "raised cell tinted warm");
-        T.ok(tint.verts[p + 8] > plain.verts[p + 8] * 0.99f, "lowered cell tinted cool");
-        T.ok(tint.verts[o + 8] < tint.verts[p + 8], "warm has less blue than cool");
+        int o = tint.vertexOf(3, 3) * SurfaceMesh.FLOATS, p = tint.vertexOf(5, 5) * SurfaceMesh.FLOATS;
+        T.ok(tint.verts[o + 6] > plain.verts[o + 6] + 0.2f, "raised cell tinted pink (more red)");
+        T.ok(tint.verts[p + 8] > plain.verts[p + 8] + 0.2f, "lowered cell tinted light blue (more blue)");
+        int far = tint.vertexOf(10, 1) * SurfaceMesh.FLOATS;
+        T.near(plain.verts[far + 6], tint.verts[far + 6], 1e-6, "unchanged cells keep their colour");
         int plainSegs = plain.lines.length / SurfaceMesh.LINE_FLOATS / 2;
-        T.eq(17 * 8 + 9 * 16 + 4 + 2 * 4, plainSegs, "grid + base + two change rings");
+        T.eq(17 * 8 + 9 * 16 + 4 + 2 * 4 + 9 + 9 + plain.ticks.length * 2 + 3, plainSegs, "grid + base + two change rings + floor + walls");
     }
 
     public static void hitColouring() {
@@ -75,9 +92,76 @@ public class ViewTest {
         int[][] hits = new int[17][9];
         hits[4][4] = 100;
         SurfaceMesh m = SurfaceMesh.build(t, null, hits, true, false);
-        int o = (4 * 9 + 4) * SurfaceMesh.FLOATS, q = SurfaceMesh.FLOATS;
+        int o = m.vertexOf(4, 4) * SurfaceMesh.FLOATS, q = m.vertexOf(0, 1) * SurfaceMesh.FLOATS;
         T.near(0xBA / 255.0, m.verts[o + 6], 1e-3, "busiest cell is amber");
         T.near(0xE6 / 255.0, m.verts[q + 6], 1e-3, "empty cell is pale");
+    }
+
+    public static void blocksOnePerCell() {
+        CalDef d = CalTest.realDef();
+        byte[] a = CalTest.image(d), b = CalTest.image(d);
+        CalTable ref = sparkA(a);
+        b[ref.addr[3][3]] += 6;
+        CalTable cur = sparkA(b);
+        SurfaceMesh m = SurfaceMesh.build(cur, ref, null, false, true, true), s = SurfaceMesh.build(cur, ref, null, false, true);
+        int F = SurfaceMesh.FLOATS, cells = 17 * 9;
+        T.ok(m.blocks && !s.blocks, "blocks flag");
+        T.eq(cells * 20 * F, m.verts.length, "5 faces of 4 vertices per cell");
+        T.eq(cells * 30, m.indices.length, "10 triangles per cell");
+        T.ok(m.ghost != null && m.ghost.length == m.verts.length, "ghost blocks share the index buffer");
+        int max = 0;
+        for (short i : m.indices) max = Math.max(max, i);
+        T.eq(cells * 20 - 1, max, "indices reach the last vertex and fit 16 bits");
+        // the first four vertices of a cell are its top: flat at the cell's exact height, normal straight up
+        int o = (7 * 9 + 4) * 20 * F;
+        for (int k = 0; k < 4; k++) {
+            T.near(m.y[7][4], m.verts[o + k * F + 1], 1e-6, "top at the cell value");
+            T.near(1, m.verts[o + k * F + 4], 1e-6, "top normal up");
+        }
+        T.near(m.x[4] - 1.0 / 8 * SurfaceMesh.BLOCK_FILL, m.verts[o], 1e-6, "block spans most of the cell, with a gap");
+        T.near(0, m.verts[o + 4 * F + 1], 1e-6, "sides start at the floor");
+        // same colour as the smooth surface at the cell, tint included
+        int so = s.vertexOf(7, 4) * F, c33 = (3 * 9 + 3) * 20 * F, s33 = s.vertexOf(3, 3) * F;
+        T.near(s.verts[so + 6], m.verts[o + 6], 1e-6, "block colour = surface colour");
+        T.near(s.verts[s33 + 6], m.verts[c33 + 6], 1e-6, "raised block tinted like the surface");
+        // floor box is half a cell wider than the cell centres; no surface cell lines
+        T.near(-1 - 1.0 / 8, m.bx0, 1e-9, "left edge");
+        T.near(SurfaceMesh.ZS + SurfaceMesh.ZS / 16, m.bzf, 1e-9, "front edge");
+        T.near(-1, s.bx0, 1e-9, "smooth surface keeps its box");
+        T.eq(4 + 4 + 9 + 9 + m.ticks.length * 2 + 3, m.lines.length / SurfaceMesh.LINE_FLOATS / 2, "base + one change ring + floor + walls");
+        // a zero cell still gets a sliver of height
+        double lowest = Double.MAX_VALUE;
+        for (int r = 0; r < 17; r++) for (int c = 0; c < 9; c++) lowest = Math.min(lowest, m.y[r][c]);
+        T.near(0, lowest, 1e-9, "lowest cell is at the floor");
+        // dots ride on the block top, not the slope between cells
+        double[] wp = new double[3];
+        m.worldPos(7.3, 4.2, wp);
+        T.near(m.y[7][4], wp[1], 1e-9, "position inside a block sits on its top");
+    }
+
+    public static void blocksPickAndHideLabels() {
+        CalDef d = CalTest.realDef();
+        CalTable t = sparkA(CalTest.image(d));
+        SurfaceMesh m = SurfaceMesh.build(t, null, null, false, false, true);
+        // straight down onto a block picks it
+        int[] hit = m.pick(new double[]{m.x[2], 5, m.z[11]}, new double[]{0, -1, 0});
+        T.ok(hit != null && hit[0] == 11 && hit[1] == 2, "pick from above");
+        T.ok(m.pick(new double[]{0, 5, 0}, new double[]{1, 0, 0}) == null, "miss");
+        // a level ray from the front stops at the first block tall enough to reach it
+        int tall = -1;
+        for (int r = 0; r < 17 && tall < 0; r++) if (m.y[r][4] > 0.3) tall = r;
+        T.ok(tall > 0, "spark rises with rpm");
+        int[] front = m.pick(new double[]{m.x[4], 0.3, 5}, new double[]{0, 0, -1});
+        T.ok(front != null && front[0] == tall && front[1] == 4, "level ray hits the first tall block");
+        T.near(4.0, SurfaceMesh.boxHit(new double[]{0, 0.5, 5}, new double[]{0, 0, -1}, -1, 1, 0, 1, -1, 1), 1e-9, "box entry distance");
+        T.ok(SurfaceMesh.boxHit(new double[]{0, 2, 5}, new double[]{0, 0, -1}, -1, 1, 0, 1, -1, 1) < 0, "ray over the box");
+        // labels: from high above nothing is hidden; from low in front, a short block behind a tall one is
+        double[] above = {0, 6, 0.2};
+        for (int r = 0; r < 17; r++) for (int c = 0; c < 9; c++) T.ok(!m.labelHidden(above, r, c), "visible from above");
+        double[] behind = {m.x[4], 0.02, -6};       // looking from the high-rpm side, low: tall rows stand in front
+        T.ok(m.labelHidden(behind, 0, 4), "low front-row block hidden behind the tall rows");
+        T.ok(!m.labelHidden(behind, 16, 4), "nearest block is never hidden");
+        T.ok(!SurfaceMesh.build(t, null, null, false, false).labelHidden(behind, 0, 4), "smooth surface hides nothing");
     }
 
     public static void cameraRaysPickTheCellUnderTheCursor() {
@@ -190,7 +274,7 @@ public class ViewTest {
         hits[2][4] = 42;
         List<String> l = CellInfo.tooltip(cur, ref, hits, 2, 4);
         String all = String.join("|", l);
-        T.eq("Main spark A", l.get(0), "table name");
+        T.eq("Main spark A (EGR off)", l.get(0), "table name");
         T.ok(l.get(1).contains("rpm") && l.get(1).contains("kPa"), "axes: " + l.get(1));
         T.ok(all.contains("Value  11.5 deg"), all);
         T.ok(all.contains("Raw  0x17 (23)"), all);

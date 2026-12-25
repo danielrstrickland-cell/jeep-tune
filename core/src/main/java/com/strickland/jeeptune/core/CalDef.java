@@ -48,6 +48,16 @@ public final class CalDef {
             }
         }
 
+        /** The stored number for a value (not rounded): the reverse of apply. */
+        public double invert(double value) {
+            switch (op) {
+                case '/': return value * k;
+                case '+': return value - k;
+                case '-': return value + k;
+                default: return value / k;
+            }
+        }
+
         /** Decimals worth showing for one step of the stored number. */
         public int decimals() {
             double step = op == '/' ? 1.0 / k : (op == '*' ? k : 1);
@@ -78,6 +88,8 @@ public final class CalDef {
 
     public static final class TableDef {
         public final String id, name, kind, rows, cols, confidence, note;
+        /** Set when the computer may never read this table; names the check ("egrOff", see Risk.unused). */
+        public final String unused;
         public final int addr;
         public final Scale scale, xScale, yScale;
 
@@ -90,6 +102,7 @@ public final class CalDef {
             cols = MiniJson.str(m, "cols");
             confidence = MiniJson.str(m, "confidence");
             note = MiniJson.str(m, "note");
+            unused = MiniJson.str(m, "unused");
             addr = parseAddr(MiniJson.str(m, "addr"));
             scale = Scale.parse(MiniJson.str(m, "scale"));
             xScale = Scale.parse(MiniJson.str(m, "x"));
@@ -172,6 +185,11 @@ public final class CalDef {
 
     public TableDef table(String id) {
         for (TableDef t : tables) if (t.id.equals(id)) return t;
+        return null;
+    }
+
+    public ScalarDef scalar(String id) {
+        for (ScalarDef s : scalars) if (s.id.equals(id)) return s;
         return null;
     }
 

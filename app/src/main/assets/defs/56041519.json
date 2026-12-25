@@ -5,7 +5,7 @@
   "size": 262144,
   "sha256": "2d3c2ff48c81177c95221f3392e75f3874c808b8b00a4267842fbea24362c88b"
  },
- "notes": "Draft v2. '?' = unconfirmed. Calibration also lives at 0x045A, 0x6009, 0x6F00-0x8440, 0xA000-0xA41B.",
+ "notes": "Draft v2. Decel fuel cut (dfco*): entry logic 0x1224A, exit 0x11934; the two ends are the y values of 2-point curves at 0x3A31 / 0x3A4D. '?' = unconfirmed. Calibration also lives at 0x045A, 0x6009, 0x6F00-0x8440, 0xA000-0xA41B.",
  "formats": {
   "curve2d": "[hdr] then n (x,y) byte pairs; n = hdr & 0x7F; hdr bit7 = signed y",
   "table3d_byte": "[rows][cols][flag] then rows*cols bytes row-major; flag 0xFF = signed",
@@ -29,24 +29,26 @@
  "tables": [
   {
    "id": "sparkA",
-   "name": "Main spark A",
+   "name": "Main spark A (EGR off)",
    "addr": "0x2868",
    "kind": "table3d_byte",
    "rows": "rpm17",
    "cols": "map9",
    "scale": "deg = raw/2",
    "confidence": "high",
-   "note": "active off idle"
+   "note": "active off idle; the only main spark table this computer uses, because EGR is switched off in the calibration (code 0x10376-0x1039A)"
   },
   {
    "id": "sparkB",
-   "name": "Main spark B ?",
+   "name": "Main spark B (EGR on)",
    "addr": "0x2904",
    "kind": "table3d_byte",
    "rows": "rpm17",
    "cols": "map9",
    "scale": "deg = raw/2",
-   "confidence": "medium"
+   "confidence": "high",
+   "unused": "egrOff",
+   "note": "used only while the EGR solenoid is commanded on (RAM $D0 bit 4, delay timer $AD; actuator test 13 10). The enable thresholds at 0x39B8-0x39BF are set so EGR never turns on. Differs from A in 2 cells of the 608 rpm row"
   },
   {
    "id": "sparkC",
@@ -60,7 +62,7 @@
   },
   {
    "id": "fuelA",
-   "name": "Base fuel A",
+   "name": "Base fuel A (EGR off)",
    "addr": "0x2B8E",
    "kind": "table3d_word",
    "rows": "rpm17",
@@ -70,14 +72,15 @@
   },
   {
    "id": "fuelB",
-   "name": "Base fuel B",
+   "name": "Base fuel B (EGR on)",
+   "unused": "egrOff",
    "addr": "0x2CC4",
    "kind": "table3d_word",
    "rows": "rpm17",
    "cols": "map9",
    "scale": "ms = raw*0.0044 (log fit)",
    "confidence": "high",
-   "note": "differs from A in 29 cells, mostly 14.8 kPa column"
+   "note": "read only while the EGR solenoid is on or the EGR monitor is in its second phase (RAM $D0 bits 4 and 2, code 0x11250-0x11266); neither happens with EGR switched off in the calibration, so fuel A is the only one used. Differs from A in 29 cells, mostly 14.8 kPa column"
   },
   {
    "id": "iatRetard",
@@ -215,7 +218,60 @@
    "addr": "0x6009",
    "type": "u8",
    "confidence": "medium"
+  },
+  {
+   "id": "dfcoEnterCold",
+   "name": "Decel fuel cut starts, rpm above idle target (0 C end) ?",
+   "addr": "0x3A33",
+   "type": "u16be",
+   "scale": "rpm = raw/8",
+   "stock": "1696",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoEnterHot",
+   "name": "Decel fuel cut starts, rpm above idle target (80 C end) ?",
+   "addr": "0x3A36",
+   "type": "u16be",
+   "scale": "rpm = raw/8",
+   "stock": "1696",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoExitCold",
+   "name": "Decel fuel cut ends, rpm above idle target (0 C end) ?",
+   "addr": "0x3A4F",
+   "type": "u16be",
+   "scale": "rpm = raw/8",
+   "stock": "502",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoExitHot",
+   "name": "Decel fuel cut ends, rpm above idle target (80 C end) ?",
+   "addr": "0x3A52",
+   "type": "u16be",
+   "scale": "rpm = raw/8",
+   "stock": "502",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoDelay",
+   "name": "Decel fuel cut delay (ticks) ?",
+   "addr": "0x3A82",
+   "type": "u16be",
+   "stock": "255",
+   "confidence": "medium"
+  },
+  {
+   "id": "dfcoExitPw",
+   "name": "Decel fuel cut ends above this pulse width ?",
+   "addr": "0x3A74",
+   "type": "u16be",
+   "scale": "ms = raw*0.0044 (log fit)",
+   "stock": "1024",
+   "confidence": "medium"
   }
  ],
- "checksum": "unknown"
+ "checksum": "8-bit sum of 0x00000-0x2B3FF equals the byte at 0x2742 (pointer at 0x0200 + 3); checked at key-off; fix with spare byte 0x2B3FF"
 }

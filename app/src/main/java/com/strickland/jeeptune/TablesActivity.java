@@ -63,9 +63,11 @@ public final class TablesActivity extends Activity implements TableRenderer.List
     private static final int REQ_OPEN = 1, REQ_COMPARE = 2, REQ_LOG = 3;
     private static final String ACTION_LIVE = "com.strickland.jeepdash.action.LIVE";
     private static final long LIVE_STALE_MS = 2500;
-    private static final int BG = MainActivity.BG, PANEL = MainActivity.PANEL, BORDER = MainActivity.BORDER, TEXT = MainActivity.TEXT,
-            DIM = MainActivity.DIM, AMBER = MainActivity.AMBER, AMBER_BG = MainActivity.AMBER_BG, AMBER_TX = MainActivity.AMBER_TX,
-            GREEN = MainActivity.GREEN, RED = MainActivity.RED, CHIP = MainActivity.CHIP, MUTED = MainActivity.MUTED;
+    // the theme's colours, read when the screen is built (a theme change rebuilds the screen)
+    private final int BORDER = Ui.BORDER, TEXT = Ui.TEXT, DIM = Ui.DIM, AMBER_TX = Ui.WARN_TX, GREEN = Ui.GREEN, RED = Ui.RED, MUTED = Ui.MUTED;
+    private final int uiVersion = Ui.version;
+    private Shell shell;
+    private TableList list;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private CalDef def;
@@ -86,16 +88,19 @@ public final class TablesActivity extends Activity implements TableRenderer.List
     private long liveAt;
 
     private static final String PREFS = "tables", PREF_NATIVE = "renderer_native";
+    /** Shared with the editor: the 3D view shows one block per cell instead of the smooth surface. */
+    static final String PREF_BLOCKS = "blocks3d";
     private static final long GPS_STALE_MS = 5000;
     private TableRenderer renderer;
     private boolean useNative = true, started;
     private FrameLayout stage;
     private TextView tip;
-    private Button bRenderer, bTilt, bReset, bScalars;
+    private Button bRenderer, bTilt, bReset, bBlocks, bScalars;
+    private boolean blocks3d;
     private LinearLayout panel;
     private TextView panelBody;
     private Button bPanelScalars, bPanelChanges;
-    private int panelTab;                     // 0 hidden, 1 scalars, 2 changes
+    private int panelTab = 1;                 // 1 scalars, 2 changes
     private TiltController tilt;
     private boolean tiltOn;
     private long lastLiveBroadcast;           // elapsedRealtime of the last LIVE broadcast, any content
@@ -105,7 +110,7 @@ public final class TablesActivity extends Activity implements TableRenderer.List
     private boolean penButton;
     private boolean lastAnimating;
     private TextView tvFile, tvPart, tvSha, tvCompare, tvInfo, tvReplayTime, tvLogName, tvSliceLabel;
-    private LinearLayout chipRow, subRow, replayRow, sliceBox;
+    private LinearLayout replayRow, sliceBox;
     private Button bGrid, bSurface, bSlice, bChanges, bPlay, bS1, bS4, bS16;
     private CheckBox cbHits, cbGhost;
     private SeekBar sbSlice, sbReplay;
@@ -127,6 +132,7 @@ public final class TablesActivity extends Activity implements TableRenderer.List
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            if (renderer == null) return;     // the screen closed itself in onCreate (definitions unreadable)
             long now = SystemClock.elapsedRealtime();
             long dt = now - lastTick;
             lastTick = now;
@@ -160,12 +166,34 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         }
         groups = TableGroups.build(def);
         useNative = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_NATIVE, true);
+        blocks3d = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_BLOCKS, false);
         tilt = new TiltController(this, (yaw, pitch) -> { if (renderer != null) renderer.setTiltOffset(yaw, pitch); });
         locMgr = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         setContentView(build());
         installRenderer();
         renderChips();
         render();
+        if (Work.viewBytes != null) setImage(Work.viewBytes, Work.viewName, false);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (groups == null) return;
+        if (uiVersion != Ui.version) { recreate(); return; }
+        Work.editMode = false;
+        if (cur == null && Work.viewBytes != null) setImage(Work.viewBytes, Work.viewName, false);
+        // the table picked on the Edit screen while this one was underneath
+        if ((Work.gi != gi || Work.mi != mi) && Work.gi >= 0 && Work.gi < groups.size()
+                && Work.mi >= 0 && Work.mi < groups.get(Work.gi).members.size()) select(Work.gi, Work.mi);
+        shell.refresh();
+    }
+
+    /** The Edit side of the switch: hands the open file to the editor, which keeps its own working copy. */
+    private void toEdit() {
+        if (cur != null) { EditActivity.pendingBytes = cur.data.clone(); EditActivity.pendingName = curName; }
+        Work.editMode = true;
+        Shell.open(this, EditActivity.class, false);
     }
 
     @Override
@@ -202,42 +230,11 @@ public final class TablesActivity extends Activity implements TableRenderer.List
 
     // ---------- screen ----------
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private android.graphics.drawable.GradientDrawable shape(int fill, int stroke, int radius) {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(fill);
-        g.setStroke(dp(1), stroke);
-        g.setCornerRadius(dp(radius));
-        return g;
-    }
-
-    private TextView text(String s, int sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        return t;
-    }
-
-    private Button button(String s) {
-        Button b = new Button(this);
-        b.setText(s);
-        b.setAllCaps(false);
-        b.setTextSize(13);
-        b.setMinHeight(dp(40));
-        b.setMinimumHeight(dp(40));
-        b.setMinWidth(dp(56));
-        b.setMinimumWidth(dp(56));
-        b.setPadding(dp(10), 0, dp(10), 0);
-        style(b, false);
-        return b;
-    }
-
-    private void style(Button b, boolean selected) {
-        b.setBackground(shape(selected ? AMBER_BG : CHIP, selected ? AMBER : BORDER, 8));
-        b.setTextColor(selected ? AMBER_TX : TEXT);
-    }
+    private int dp(int v) { return Ui.dp(this, v); }
+    private android.graphics.drawable.GradientDrawable shape(int fill, int stroke, int radius) { return Ui.shape(this, fill, stroke, radius); }
+    private TextView text(String s, int sp, int color) { return Ui.text(this, s, sp, color); }
+    private Button button(String s) { return Ui.button(this, s); }
+    private void style(Button b, boolean selected) { Ui.style(b, selected); }
 
     private LinearLayout row() {
         LinearLayout l = new LinearLayout(this);
@@ -251,142 +248,90 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         return p;
     }
 
+    private LinearLayout.LayoutParams below(int w, int h, int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+        p.topMargin = dp(top);
+        return p;
+    }
+
+    /** Three buttons sharing a row equally. */
+    private void updateBlocksButton() {
+        bBlocks.setText(blocks3d ? "Blocks: on" : "Blocks: off");
+        style(bBlocks, blocks3d);
+    }
+
+    private LinearLayout thirds(Button... bs) {
+        LinearLayout r = row();
+        for (int i = 0; i < bs.length; i++) {
+            bs[i].setPadding(0, 0, 0, 0);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i > 0) p.leftMargin = dp(8);
+            r.addView(bs[i], p);
+        }
+        return r;
+    }
+
+    /** Top bar, then three columns: the table list, the table itself, and the file with its scalars and changes. */
     private View build() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
-        root.setPadding(dp(14), dp(6), dp(14), dp(6));
+        root.setBackground(Ui.background());
+        root.setPadding(dp(16), dp(8), dp(16), dp(16));
+        shell = new Shell(this, Shell.TABLES);
+        root.addView(shell.view);
 
-        LinearLayout head = row();
-        Button back = button("‹ Back");
-        back.setOnClickListener(v -> finish());
-        head.addView(back);
-        TextView title = text("Tables", 20, TEXT);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        head.addView(title, gap(-2, -2, 12));
-        TextView ro = text("READ-ONLY", 12, 0xFF1A1206);
-        ro.setTypeface(Typeface.DEFAULT_BOLD);
-        ro.setBackground(shape(AMBER, AMBER, 20));
-        ro.setPadding(dp(10), dp(4), dp(10), dp(4));
-        head.addView(ro, gap(-2, -2, 12));
-        View sp = new View(this);
-        head.addView(sp, new LinearLayout.LayoutParams(0, 1, 1));
-        Button open = button("Open .bin"), cmp = button("Compare…"), log = button("Tune log…"), sc = button("Scalars");
-        bScalars = sc;
-        bRenderer = button("");
-        bRenderer.setOnClickListener(v -> toggleRenderer());
-        bChanges = button("Changes");
-        open.setOnClickListener(v -> chooseImage(false));
-        cmp.setOnClickListener(v -> chooseImage(true));
-        log.setOnClickListener(v -> pickDocument(REQ_LOG));
-        sc.setOnClickListener(v -> togglePanel(1));
-        bChanges.setOnClickListener(v -> togglePanel(2));
-        head.addView(open, gap(-2, -2, 0));
-        head.addView(cmp, gap(-2, -2, 8));
-        head.addView(log, gap(-2, -2, 8));
-        head.addView(sc, gap(-2, -2, 8));
-        head.addView(bChanges, gap(-2, -2, 8));
-        head.addView(bRenderer, gap(-2, -2, 8));
-        root.addView(head);
+        LinearLayout mid = row();
+        mid.setGravity(Gravity.TOP);
+        list = new TableList(this, groups, false, this::select);
+        mid.addView(list.view, new LinearLayout.LayoutParams(dp(196), -1));
 
-        LinearLayout info = row();
-        tvFile = text("No file open", 13, TEXT);
-        tvFile.setTypeface(Typeface.DEFAULT_BOLD);
-        tvPart = text("", 12, DIM);
-        info.addView(tvFile);
-        info.addView(tvPart, gap(-2, -2, 14));
-        tvCompare = text("", 12, AMBER_TX);
-        info.addView(tvCompare, gap(-2, -2, 14));
-        root.addView(info);
-        tvSha = text("", 10, MUTED);
-        tvSha.setTypeface(Typeface.MONOSPACE);
-        tvSha.setOnClickListener(v -> copySha());
-        root.addView(tvSha);
-
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        chipRow = row();
-        hs.addView(chipRow);
-        root.addView(hs, new LinearLayout.LayoutParams(-1, -2));
-        HorizontalScrollView hs2 = new HorizontalScrollView(this);
-        hs2.setHorizontalScrollBarEnabled(false);
-        subRow = row();
-        hs2.addView(subRow);
-        root.addView(hs2, new LinearLayout.LayoutParams(-1, -2));
-
+        // ----- middle: View/Edit and Grid/3D/Slice switches, the table, then replay and the cell readout
+        LinearLayout center = new LinearLayout(this);
+        center.setOrientation(LinearLayout.VERTICAL);
         LinearLayout ctl = row();
-        bGrid = button("Grid");
-        bSurface = button("3D");
-        bSlice = button("Slice");
+        LinearLayout modeBox = Ui.segBox(this);
+        Ui.seg(Ui.segButton(modeBox, "View"), true);
+        Ui.segButton(modeBox, "Edit").setOnClickListener(v -> toEdit());
+        ctl.addView(modeBox);
+        LinearLayout viewBox = Ui.segBox(this);
+        bGrid = Ui.segButton(viewBox, "Grid");
+        bSurface = Ui.segButton(viewBox, "3D");
+        bSlice = Ui.segButton(viewBox, "Slice");
         bGrid.setOnClickListener(v -> setMode(TableRenderer.GRID));
         bSurface.setOnClickListener(v -> setMode(TableRenderer.SURFACE));
         bSlice.setOnClickListener(v -> setMode(TableRenderer.SLICE));
-        ctl.addView(bGrid);
-        ctl.addView(bSurface, gap(-2, -2, 6));
-        ctl.addView(bSlice, gap(-2, -2, 6));
-        cbHits = check("Hit map");
-        cbGhost = check("Ghost stock");
-        cbHits.setOnCheckedChangeListener((v, on) -> { showHits = on; renderer.setShowHits(on); });
-        cbGhost.setOnCheckedChangeListener((v, on) -> { showGhost = on; renderer.setShowGhost(on); });
-        ctl.addView(cbHits, gap(-2, -2, 16));
-        ctl.addView(cbGhost, gap(-2, -2, 8));
-        bTilt = button("Tilt: off");
-        bTilt.setOnClickListener(v -> setTilt(!tiltOn));
-        bReset = button("Reset view");
-        bReset.setOnClickListener(v -> renderer.resetCamera());
-        ctl.addView(bTilt, gap(-2, -2, 16));
-        ctl.addView(bReset, gap(-2, -2, 6));
+        ctl.addView(viewBox, gap(-2, -2, 12));
         sliceBox = row();
-        tvSliceLabel = text("", 12, AMBER_TX);
-        tvSliceLabel.setMinWidth(dp(110));
+        tvSliceLabel = text("", 12, Ui.ACC_TX);
+        tvSliceLabel.setMinWidth(dp(112));
         sbSlice = new SeekBar(this);
         sbSlice.setOnSeekBarChangeListener(new SimpleSeek() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) { sliceRow(p); }
         });
         sliceBox.addView(tvSliceLabel);
         sliceBox.addView(sbSlice, new LinearLayout.LayoutParams(0, -2, 1));
-        ctl.addView(sliceBox, new LinearLayout.LayoutParams(0, -2, 1));
-        ((LinearLayout.LayoutParams) sliceBox.getLayoutParams()).leftMargin = dp(16);
-        root.addView(ctl);
+        LinearLayout.LayoutParams sbl = new LinearLayout.LayoutParams(0, -2, 1);
+        sbl.leftMargin = dp(16);
+        ctl.addView(sliceBox, sbl);
+        center.addView(ctl);
 
-        LinearLayout mid = row();
         stage = new FrameLayout(this);
+        stage.setBackground(shape(Ui.STAGE, BORDER, 16));
+        stage.setPadding(dp(4), dp(8), dp(12), dp(12));
         tip = text("", 12, TEXT);
-        tip.setBackground(shape(0xF0161C23, AMBER, 8));
-        tip.setPadding(dp(10), dp(8), dp(10), dp(8));
+        tip.setBackground(shape(Ui.SOLID, Ui.ACC, 12));
+        tip.setPadding(dp(12), dp(8), dp(12), dp(8));
         tip.setVisibility(View.GONE);
         tip.setElevation(dp(8));
-        mid.addView(stage, new LinearLayout.LayoutParams(0, -1, 1));
-        panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(shape(PANEL, BORDER, 8));
-        LinearLayout ph = row();
-        bPanelScalars = button("Scalars");
-        bPanelChanges = button("Changes");
-        Button hide = button("Hide ›");
-        bPanelScalars.setOnClickListener(v -> showPanel(1));
-        bPanelChanges.setOnClickListener(v -> showPanel(2));
-        hide.setOnClickListener(v -> showPanel(0));
-        ph.addView(bPanelScalars);
-        ph.addView(bPanelChanges, gap(-2, -2, 6));
-        ph.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        ph.addView(hide);
-        panel.addView(ph);
-        panelBody = text("", 12, TEXT);
-        panelBody.setTypeface(Typeface.MONOSPACE);
-        panelBody.setTextIsSelectable(true);
-        panelBody.setPadding(dp(10), dp(8), dp(10), dp(8));
-        ScrollView ps = new ScrollView(this);
-        ps.addView(panelBody);
-        panel.addView(ps, new LinearLayout.LayoutParams(-1, 0, 1));
-        panel.setVisibility(View.GONE);
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(340), -1);
-        pl.leftMargin = dp(8);
-        mid.addView(panel, pl);
-        root.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-1, 0, 1);
+        stl.topMargin = dp(12);
+        center.addView(stage, stl);
 
         replayRow = row();
         tvLogName = text("", 12, DIM);
+        tvLogName.setSingleLine(true);
+        tvLogName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tvLogName.setMaxWidth(dp(160));
         bPlay = button("Play");
         bPlay.setOnClickListener(v -> togglePlay());
         sbReplay = new SeekBar(this);
@@ -411,14 +356,96 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         replayRow.addView(bS1, gap(-2, -2, 8));
         replayRow.addView(bS4, gap(-2, -2, 4));
         replayRow.addView(bS16, gap(-2, -2, 4));
-        replayRow.addView(tvLogName, gap(-2, -2, 10));
+        replayRow.addView(tvLogName, gap(-2, -2, 12));
         replayRow.setVisibility(View.GONE);
-        root.addView(replayRow);
+        center.addView(replayRow, below(-1, -2, 8));
 
         tvInfo = text("Tap a cell for its address and value.", 12, DIM);
         tvInfo.setTypeface(Typeface.MONOSPACE);
-        tvInfo.setMinHeight(dp(20));
-        root.addView(tvInfo);
+        tvInfo.setSingleLine(true);
+        tvInfo.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        center.addView(tvInfo, below(-1, -2, 8));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1);
+        cl.leftMargin = dp(12);
+        mid.addView(center, cl);
+
+        // ----- right: the open file, view options, then scalars or the changes against the compare file
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout file = Ui.card(this);
+        tvFile = Ui.title(this, "No file open", 14);
+        tvFile.setSingleLine(true);
+        tvFile.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        tvPart = text("", 12, DIM);
+        tvCompare = text("", 12, AMBER_TX);
+        tvSha = text("", 10, MUTED);
+        tvSha.setTypeface(Typeface.MONOSPACE);
+        tvSha.setOnClickListener(v -> copySha());
+        file.addView(tvFile);
+        file.addView(tvPart, below(-1, -2, 4));
+        file.addView(tvCompare);
+        file.addView(tvSha, below(-1, -2, 4));
+        Button open = button("Open"), cmp = button("Compare"), log = button("Tune log");
+        open.setOnClickListener(v -> chooseImage(false));
+        cmp.setOnClickListener(v -> chooseImage(true));
+        log.setOnClickListener(v -> pickDocument(REQ_LOG));
+        file.addView(thirds(open, cmp, log), below(-1, -2, 12));
+        right.addView(file);
+
+        LinearLayout opts = Ui.card(this);
+        LinearLayout checks = row();
+        cbHits = check("Hit map");
+        cbGhost = check("Ghost stock");
+        cbHits.setOnCheckedChangeListener((v, on) -> { showHits = on; renderer.setShowHits(on); });
+        cbGhost.setOnCheckedChangeListener((v, on) -> { showGhost = on; renderer.setShowGhost(on); });
+        checks.addView(cbHits, new LinearLayout.LayoutParams(0, -2, 1));
+        checks.addView(cbGhost, new LinearLayout.LayoutParams(0, -2, 1));
+        opts.addView(checks);
+        bTilt = button("Tilt: off");
+        bTilt.setOnClickListener(v -> setTilt(!tiltOn));
+        bReset = button("Reset view");
+        bReset.setOnClickListener(v -> renderer.resetCamera());
+        bRenderer = button("");
+        bRenderer.setOnClickListener(v -> toggleRenderer());
+        bBlocks = button("Blocks: off");
+        bBlocks.setOnClickListener(v -> {
+            blocks3d = !blocks3d;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_BLOCKS, blocks3d).apply();
+            renderer.setBlocks(blocks3d);
+            updateBlocksButton();
+        });
+        opts.addView(thirds(bTilt, bReset, bBlocks), below(-1, -2, 8));
+        opts.addView(bRenderer, below(-1, -2, 8));
+        right.addView(opts, below(-1, -2, 12));
+
+        panel = Ui.card(this);
+        LinearLayout tabs = Ui.segBox(this);
+        bPanelScalars = Ui.segButton(tabs, "Scalars");
+        bPanelChanges = Ui.segButton(tabs, "Changes");
+        bScalars = bPanelScalars;
+        bChanges = bPanelChanges;
+        bPanelScalars.setOnClickListener(v -> showPanel(1));
+        bPanelChanges.setOnClickListener(v -> showPanel(2));
+        panel.addView(tabs, new LinearLayout.LayoutParams(-2, -2));
+        panelBody = text("", 12, TEXT);
+        panelBody.setTypeface(Typeface.MONOSPACE);
+        panelBody.setTextIsSelectable(true);
+        ScrollView ps = new ScrollView(this);
+        ps.addView(panelBody);
+        LinearLayout.LayoutParams psl = new LinearLayout.LayoutParams(-1, 0, 1);
+        psl.topMargin = dp(8);
+        panel.addView(ps, psl);
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, 0, 1);
+        pl.topMargin = dp(12);
+        right.addView(panel, pl);
+
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(304), -1);
+        rl.leftMargin = dp(12);
+        mid.addView(right, rl);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, 0, 1);
+        ml.topMargin = dp(12);
+        root.addView(mid, ml);
+        Fit.apply(root);
         return root;
     }
 
@@ -427,6 +454,7 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         c.setText(s);
         c.setTextColor(TEXT);
         c.setTextSize(13);
+        c.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACC));
         return c;
     }
 
@@ -437,26 +465,11 @@ public final class TablesActivity extends Activity implements TableRenderer.List
     }
 
     private void renderChips() {
-        chipRow.removeAllViews();
-        for (int i = 0; i < groups.size(); i++) {
-            final int g = i;
-            Button c = button(groups.get(i).label + (groups.get(i).members.get(0).uncertain() && groups.get(i).members.size() == 1 ? " ?" : ""));
-            style(c, i == gi);
-            c.setOnClickListener(v -> select(g, 0));
-            chipRow.addView(c, gap(-2, -2, i == 0 ? 0 : 6));
-        }
-        subRow.removeAllViews();
-        TableGroups.Group grp = groups.get(gi);
-        subRow.setVisibility(grp.members.size() > 1 ? View.VISIBLE : View.GONE);
-        for (int m = 0; m < grp.members.size(); m++) {
-            final int mm = m;
-            CalDef.TableDef t = grp.members.get(m);
-            Button c = button(t.cleanName() + (t.uncertain() ? " ?" : ""));
-            c.setTextSize(12);
-            style(c, m == mi);
-            c.setOnClickListener(v -> select(gi, mm));
-            subRow.addView(c, gap(-2, -2, m == 0 ? 0 : 6));
-        }
+        list.render(gi, mi, null);
+        Work.gi = gi;
+        Work.mi = mi;
+        Work.tableName = groups.get(gi).members.get(mi).cleanName();
+        if (shell != null) shell.refresh();
     }
 
     // ---------- choosing files ----------
@@ -553,6 +566,8 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         } else {
             cur = im;
             curName = name;
+            Work.viewBytes = bytes;
+            Work.viewName = name;
         }
         diff = cur != null && ref != null ? ImageDiff.compare(cur, ref) : null;
         if (hits != null || csv != null) hits = null;
@@ -620,9 +635,9 @@ public final class TablesActivity extends Activity implements TableRenderer.List
     }
 
     private void render() {
-        style(bGrid, mode == TableRenderer.GRID);
-        style(bSurface, mode == TableRenderer.SURFACE);
-        style(bSlice, mode == TableRenderer.SLICE);
+        Ui.seg(bGrid, mode == TableRenderer.GRID);
+        Ui.seg(bSurface, mode == TableRenderer.SURFACE);
+        Ui.seg(bSlice, mode == TableRenderer.SLICE);
         boolean grid = curT != null && curT.ok() && !curT.curve;
         bGrid.setEnabled(grid);
         bSurface.setEnabled(grid);
@@ -645,16 +660,20 @@ public final class TablesActivity extends Activity implements TableRenderer.List
             tvSha.setText("");
         } else {
             CalImage.PartCheck pc = cur.partCheck();
-            tvFile.setText(curName + "  ·  " + (cur.data.length / 1024) + " KB");
-            tvPart.setText(pc.text);
+            tvFile.setText(curName);
+            tvPart.setText((cur.data.length / 1024) + " KB  ·  " + pc.text);
             tvPart.setTextColor(pc.good() ? GREEN : RED);
             tvSha.setText("SHA-256 " + cur.sha256() + "  (tap to copy)");
         }
+        tvCompare.setVisibility(ref == null ? View.GONE : View.VISIBLE);
         tvCompare.setText(ref == null ? "" : "Compare: " + refName + (diff != null ? "  ·  " + diff.changedBytes + " bytes differ" : ""));
         bChanges.setVisibility(diff != null ? View.VISIBLE : View.GONE);
-        if (diff == null && panelTab == 2) panelTab = 0;
-        bRenderer.setText(useNative ? "Renderer: Native 3D" : "Renderer: Web");
+        if (diff == null && panelTab == 2) panelTab = 1;
+        bRenderer.setText(useNative ? "3D drawn by: this app" : "3D drawn by: web view");
+        shell.file(cur == null ? "no file open" : curName);
         bReset.setVisibility(useNative ? View.VISIBLE : View.GONE);
+        bBlocks.setVisibility(useNative ? View.VISIBLE : View.GONE);
+        updateBlocksButton();
         updatePanel();
         updateTiltButton(SystemClock.elapsedRealtime());
     }
@@ -726,13 +745,10 @@ public final class TablesActivity extends Activity implements TableRenderer.List
     }
 
     private void updatePanel() {
-        panel.setVisibility(panelTab == 0 ? View.GONE : View.VISIBLE);
-        style(bPanelScalars, panelTab == 1);
-        style(bPanelChanges, panelTab == 2);
-        style(bScalars, panelTab == 1);
-        style(bChanges, panelTab == 2);
+        Ui.seg(bPanelScalars, panelTab == 1);
+        Ui.seg(bPanelChanges, panelTab == 2);
         if (panelTab == 1) panelBody.setText(scalarsText());
-        else if (panelTab == 2) panelBody.setText(diff == null ? "Pick a compare file (Compare\u2026) to list what changed."
+        else if (panelTab == 2) panelBody.setText(diff == null ? "Pick a compare file (Compare) to list what changed."
                 : android.text.TextUtils.join("\n", diff.lines(400)));
     }
 
@@ -767,6 +783,7 @@ public final class TablesActivity extends Activity implements TableRenderer.List
         renderer.setMode(mode);
         renderer.setShowHits(showHits);
         renderer.setShowGhost(showGhost);
+        renderer.setBlocks(blocks3d);
         if (tiltOn && !renderer.supportsTilt()) setTilt(false);
         refresh();
     }

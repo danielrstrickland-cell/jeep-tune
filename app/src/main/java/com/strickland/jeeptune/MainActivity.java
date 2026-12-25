@@ -30,11 +30,14 @@ import com.strickland.jeeptune.core.Timing;
 
 import java.io.IOException;
 
-/** The one screen: Read Test. */
+/** Step 1 of the workspace: reads the engine computer's flash to a file. Read-only. */
 public final class MainActivity extends Activity {
-    static final int BG = 0xFF0E1217, PANEL = 0xFF161C23, BORDER = 0xFF26303B, TEXT = 0xFFE8EDF2, DIM = 0xFFA3AFBC,
-            AMBER = 0xFFF0A63A, AMBER_BG = 0xFF2A2114, AMBER_TX = 0xFFF7C67A, GREEN = 0xFF52C98E, RED = 0xFFE5604F,
-            CHIP = 0xFF1B232C, MUTED = 0xFF8592A0, CODE_BG = 0xFF0B0F13;
+    // the theme's colours, read when the screen is built (a theme change rebuilds the screen)
+    private final int PANEL = Ui.PANEL, BORDER = Ui.BORDER, TEXT = Ui.TEXT, DIM = Ui.DIM, AMBER_TX = Ui.WARN_TX, GREEN = Ui.GREEN,
+            RED = Ui.RED, MUTED = Ui.MUTED, CODE_BG = Ui.CODE_BG;
+    private final int uiVersion = Ui.version;
+    private Shell shell;
+    private boolean shownVerified;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TuneEngine eng;
@@ -75,7 +78,13 @@ public final class MainActivity extends Activity {
         if (eng.hasPermission()) eng.begin();   // begin() is a no-op when already started
     }
 
-    @Override protected void onResume() { super.onResume(); ui.post(tick); }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (uiVersion != Ui.version) { recreate(); return; }
+        shell.refresh();
+        ui.post(tick);
+    }
     @Override protected void onPause() { super.onPause(); ui.removeCallbacks(tick); }
 
     private long version() {
@@ -89,22 +98,11 @@ public final class MainActivity extends Activity {
 
     // ---------- building the screen ----------
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private GradientDrawable shape(int fill, int stroke, int strokeDp, int radiusDp) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
-        g.setStroke(dp(strokeDp), stroke);
-        g.setCornerRadius(dp(radiusDp));
-        return g;
-    }
+    private int dp(int v) { return Ui.dp(this, v); }
 
     private TextView text(String s, int sp, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView t = Ui.text(this, s, sp, color);
+        if (bold) t.setTypeface(Ui.MEDIUM);
         return t;
     }
 
@@ -114,10 +112,11 @@ public final class MainActivity extends Activity {
         return t;
     }
 
+    /** A glass card; CODE_BG gives the darker well the hex view sits in. */
     private LinearLayout col(int fill, int padH, int padV) {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        if (fill != 0) l.setBackground(shape(fill, BORDER, 1, 12));
+        if (fill != 0) l.setBackground(Ui.shape(this, fill, BORDER, 16));
         l.setPadding(dp(padH), dp(padV), dp(padH), dp(padV));
         return l;
     }
@@ -129,31 +128,26 @@ public final class MainActivity extends Activity {
     }
 
     private Button button(String s, int minH, int sp) {
-        Button b = new Button(this);
-        b.setText(s);
-        b.setAllCaps(false);
+        Button b = Ui.button(this, s);
         b.setTextSize(sp);
         b.setMinHeight(dp(minH));
         b.setMinimumHeight(dp(minH));
         return b;
     }
 
+    /** Restyles a button only when its state changed, so the 400 ms refresh does not redraw anything that is the same. */
     private void style(Button b, boolean selected, boolean enabled) {
+        String key = (selected ? "s" : "n") + (enabled ? "e" : "d");
+        if (key.equals(b.getTag())) return;
+        b.setTag(key);
         b.setEnabled(enabled);
-        if (selected) {
-            b.setBackground(shape(AMBER_BG, AMBER, 2, 8));
-            b.setTextColor(AMBER_TX);
-        } else {
-            b.setBackground(shape(CHIP, BORDER, 1, 8));
-            b.setTextColor(enabled ? TEXT : MUTED);
-        }
-        b.setAlpha(enabled ? 1f : 0.7f);
+        Ui.style(b, selected);
+        b.setAlpha(enabled ? 1f : 0.4f);
     }
 
     private TextView chip(String s) {
-        TextView t = text(s, 13, 0xFFC9D3DD, false);
-        t.setBackground(shape(CHIP, BORDER, 1, 20));
-        t.setPadding(dp(12), dp(6), dp(12), dp(6));
+        TextView t = Ui.pill(this, Ui.CHIP, Ui.AXIS);
+        t.setText(s);
         return t;
     }
 
@@ -178,47 +172,38 @@ public final class MainActivity extends Activity {
     private View build() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
+        root.setBackground(Ui.background());
+        root.setPadding(dp(16), dp(8), dp(16), dp(16));
+        shell = new Shell(this, Shell.READ);
+        root.addView(shell.view);
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setBackgroundColor(0xFF12171D);
-        head.setPadding(dp(24), 0, dp(24), 0);
-        TextView h1 = text("Jeep Tune", 22, TEXT, true);
-        TextView h2 = text("  Read Test", 16, DIM, false);
-        head.addView(h1);
-        head.addView(h2);
-        View sp = new View(this);
-        head.addView(sp, new LinearLayout.LayoutParams(0, 1, 1));
-        Button bTables = button("Tables", 40, 14);
-        style(bTables, false, true);
-        bTables.setOnClickListener(v -> startActivity(new android.content.Intent(this, TablesActivity.class)));
-        head.addView(bTables, lp(-2, -2, 0));
+        head.addView(Ui.title(this, "Read the engine computer", 16), new LinearLayout.LayoutParams(0, -2, 1));
         chipDongle = chip("Dongle: ...");
-        head.addView(chipDongle, lp(-2, -2, 0));
-        ((LinearLayout.LayoutParams) chipDongle.getLayoutParams()).leftMargin = dp(10);
+        head.addView(chipDongle);
         TextView c2 = chip("Chrysler SCI · 7812.5 baud");
         head.addView(c2, lp(-2, -2, 0));
-        ((LinearLayout.LayoutParams) c2.getLayoutParams()).leftMargin = dp(10);
-        TextView ro = text("READ-ONLY", 13, 0xFF1A1206, true);
-        ro.setBackground(shape(AMBER, AMBER, 1, 20));
-        ro.setPadding(dp(12), dp(6), dp(12), dp(6));
+        ((LinearLayout.LayoutParams) c2.getLayoutParams()).leftMargin = dp(8);
+        TextView ro = Ui.pill(this, Ui.GREEN_BG, GREEN);
+        ro.setText("Read only");
         head.addView(ro, lp(-2, -2, 0));
-        ((LinearLayout.LayoutParams) ro.getLayoutParams()).leftMargin = dp(10);
-        root.addView(head, new LinearLayout.LayoutParams(-1, dp(64)));
+        ((LinearLayout.LayoutParams) ro.getLayoutParams()).leftMargin = dp(8);
+        root.addView(head, lp(-1, -2, 12));
 
         LinearLayout body = new LinearLayout(this);
-        body.setPadding(dp(24), dp(16), dp(24), dp(16));
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+        ((LinearLayout.LayoutParams) body.getLayoutParams()).topMargin = dp(12);
 
         // ----- left column
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
         ScrollView ls = new ScrollView(this);
         ls.addView(left);
+        ls.setVerticalScrollBarEnabled(false);
         body.addView(ls, new LinearLayout.LayoutParams(dp(372), -1));
 
-        LinearLayout before = col(PANEL, 18, 14);
+        LinearLayout before = col(PANEL, 16, 12);
         before.addView(text("Before you start", 15, TEXT, true));
         TextView[] o = new TextView[2];
         before.addView(checkRow(o, "Engine speed reads 0 rpm"));
@@ -233,15 +218,16 @@ public final class MainActivity extends Activity {
         charger.setText("Battery charger connected\nYou confirm this one");
         charger.setTextColor(TEXT);
         charger.setTextSize(14);
+        charger.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACC));
         charger.setMinHeight(dp(48));
         charger.setOnCheckedChangeListener((v, on) -> eng.charger = on);
         charger.setChecked(eng.charger);
         before.addView(charger);
         left.addView(before, lp(-1, -2, 0));
 
-        LinearLayout set = col(PANEL, 18, 14);
+        LinearLayout set = col(PANEL, 16, 12);
         set.addView(text("Test settings", 15, TEXT, true));
-        set.addView(text("Amount to read (from address 000000)", 12, DIM, false), lp(-2, -2, 10));
+        set.addView(text("Amount to read (from address 000000)", 12, DIM, false), lp(-2, -2, 12));
         LinearLayout r1 = new LinearLayout(this);
         bAmount1 = button("1 KB test", 44, 14);
         bAmount2 = button("Full 256 KB", 44, 14);
@@ -249,30 +235,35 @@ public final class MainActivity extends Activity {
         bAmount2.setOnClickListener(v -> { amount = ReadJob.FULL; render(); });
         r1.addView(bAmount1, new LinearLayout.LayoutParams(0, -2, 1));
         r1.addView(bAmount2, new LinearLayout.LayoutParams(0, -2, 1));
-        set.addView(r1, lp(-1, -2, 6));
+        ((LinearLayout.LayoutParams) bAmount2.getLayoutParams()).leftMargin = dp(8);
+        set.addView(r1, lp(-1, -2, 8));
         set.addView(text("Dongle timing", 12, DIM, false), lp(-2, -2, 12));
         LinearLayout r2 = new LinearLayout(this);
-        bTimeN = button("Normal (120 ms)", 44, 14);
-        bTimeF = button("Fast (30 ms)", 44, 14);
-        bTimeX = button("Faster (10 ms)", 44, 14);
+        bTimeN = button("Normal 120 ms", 44, 13);
+        bTimeF = button("Fast 30 ms", 44, 13);
+        bTimeX = button("Faster 10 ms", 44, 13);
+        bTimeN.setPadding(0, 0, 0, 0);
+        bTimeF.setPadding(0, 0, 0, 0);
+        bTimeX.setPadding(0, 0, 0, 0);
         bTimeN.setOnClickListener(v -> { timing = Timing.NORMAL; render(); });
         bTimeF.setOnClickListener(v -> { timing = Timing.FAST; render(); });
         bTimeX.setOnClickListener(v -> { timing = Timing.FASTER; render(); });
         r2.addView(bTimeN, new LinearLayout.LayoutParams(0, -2, 1));
         r2.addView(bTimeF, new LinearLayout.LayoutParams(0, -2, 1));
         r2.addView(bTimeX, new LinearLayout.LayoutParams(0, -2, 1));
-        set.addView(r2, lp(-1, -2, 6));
-        left.addView(set, lp(-1, -2, 14));
+        ((LinearLayout.LayoutParams) bTimeF.getLayoutParams()).leftMargin = dp(8);
+        ((LinearLayout.LayoutParams) bTimeX.getLayoutParams()).leftMargin = dp(8);
+        set.addView(r2, lp(-1, -2, 8));
+        left.addView(set, lp(-1, -2, 12));
 
         bMain = button("Start", 52, 16);
-        bMain.setTypeface(Typeface.DEFAULT_BOLD);
         bMain.setOnClickListener(v -> onMain());
-        left.addView(bMain, lp(-1, -2, 16));
+        left.addView(bMain, lp(-1, -2, 12));
         TextView note = text("Sends only flash-read requests (26). Nothing is written. Safe to stop any time: key off or close the app, "
                 + "and it picks up where it left off. Keeps reading with the screen off or the app closed (see the notification). "
                 + "Pauses if the battery drops below 12.0 V and carries on above 12.4 V. Stops on its own if the engine starts "
                 + "or 5 reads in a row get no answer.", 12, DIM, false);
-        left.addView(note, lp(-1, -2, 10));
+        left.addView(note, lp(-1, -2, 12));
 
         // ----- right column
         LinearLayout right = new LinearLayout(this);
@@ -280,49 +271,51 @@ public final class MainActivity extends Activity {
         ScrollView rs = new ScrollView(this);
         rs.addView(right);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, -1, 1);
-        rlp.leftMargin = dp(24);
+        rlp.leftMargin = dp(12);
+        rs.setVerticalScrollBarEnabled(false);
         body.addView(rs, rlp);
 
-        LinearLayout prog = col(PANEL, 20, 14);
+        LinearLayout prog = col(PANEL, 16, 12);
         LinearLayout top = new LinearLayout(this);
         tvTitle = text("", 15, TEXT, true);
-        tvDone = text("", 14, 0xFFC9D3DD, false);
+        tvDone = text("", 14, Ui.AXIS, false);
         top.addView(tvTitle, new LinearLayout.LayoutParams(0, -2, 1));
         top.addView(tvDone);
         prog.addView(top);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
-        bar.getProgressDrawable().setColorFilter(AMBER, android.graphics.PorterDuff.Mode.SRC_IN);
-        prog.addView(bar, lp(-1, dp(12), 10));
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.ACC));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.MUTED));
+        prog.addView(bar, lp(-1, dp(12), 12));
         LinearLayout stats = new LinearLayout(this);
         tvAvg = stat(stats, "Avg per read");
         tvRetries = stat(stats, "Retries");
         tvLeft = stat(stats, "Time left at this speed");
-        tvLeft.setTextColor(AMBER_TX);
+        tvLeft.setTextColor(Ui.ACC_TX);
         tvSessions = stat(stats, "Sessions so far");
         prog.addView(stats, lp(-1, -2, 12));
-        tvSaved = text("", 13, 0xFFC9D3DD, false);
+        tvSaved = text("", 13, Ui.AXIS, false);
         prog.addView(tvSaved, lp(-1, -2, 12));
         tvMsg = text("", 14, AMBER_TX, true);
-        prog.addView(tvMsg, lp(-1, -2, 6));
+        prog.addView(tvMsg, lp(-1, -2, 8));
         right.addView(prog, lp(-1, -2, 0));
 
-        LinearLayout hex = col(CODE_BG, 20, 12);
+        LinearLayout hex = col(CODE_BG, 16, 12);
         hex.addView(text("Flash bytes as they come in (-- = not read yet)", 12, DIM, false));
         tvBytes = mono(13, TEXT);
-        hex.addView(tvBytes, lp(-1, -2, 6));
-        right.addView(hex, lp(-1, -2, 14));
+        hex.addView(tvBytes, lp(-1, -2, 8));
+        right.addView(hex, lp(-1, -2, 12));
 
-        LinearLayout log = col(PANEL, 20, 10);
+        LinearLayout log = col(PANEL, 16, 12);
         log.addView(text("Log (saved with the file)", 12, DIM, false));
-        tvLog = mono(12, 0xFFC9D3DD);
+        tvLog = mono(12, Ui.AXIS);
         log.addView(tvLog, lp(-1, -2, 4));
-        right.addView(log, lp(-1, -2, 14));
+        right.addView(log, lp(-1, -2, 12));
 
         LinearLayout acts = new LinearLayout(this);
         acts.setGravity(Gravity.CENTER_VERTICAL);
         bSave = button("Save .bin + log", 48, 15);
-        bCompare = button("Read again & compare", 48, 15);
+        bCompare = button("Read again and compare", 48, 15);
         bSave.setOnClickListener(v -> onSave());
         bCompare.setOnClickListener(v -> onCompare());
         bExport = button("Export verified copy", 48, 15);
@@ -336,7 +329,8 @@ public final class MainActivity extends Activity {
         TextView hint = text("Two matching full reads = a verified copy.", 13, DIM, false);
         acts.addView(hint, lp(-2, -2, 0));
         ((LinearLayout.LayoutParams) hint.getLayoutParams()).leftMargin = dp(12);
-        right.addView(acts, lp(-1, -2, 14));
+        right.addView(acts, lp(-1, -2, 12));
+        Fit.apply(root);
         return root;
     }
 
@@ -437,8 +431,13 @@ public final class MainActivity extends Activity {
 
         boolean canStart = Gate.blocker(eng.connected, c, eng.charger) == null;
         bMain.setText(running ? "Pause & save" : (j != null && !j.complete() && j.next > 0) ? "Resume" : "Start");
-        style(bMain, true, running || canStart);
-        if (!running && !canStart) { bMain.setBackground(shape(CHIP, BORDER, 1, 10)); bMain.setTextColor(MUTED); }
+        boolean go = running || canStart;
+        if (!Boolean.valueOf(go).equals(bMain.getTag())) {
+            bMain.setTag(go);
+            bMain.setEnabled(go);
+            if (go) Ui.primary(bMain); else Ui.style(bMain, false);
+            bMain.setAlpha(go ? 1f : 0.4f);
+        }
 
         byte[] view = j != null ? j.data : new byte[16 * 9];
         int next = j != null ? j.next : 0;
@@ -495,6 +494,8 @@ public final class MainActivity extends Activity {
         style(bSave, false, j != null && !running && new java.io.File(j.dir, "log.txt").exists());
         style(bCompare, false, done && canStart);
         boolean verified = j != null && !j.verifiedOf.isEmpty() && !running;
+        if (verified != shownVerified) { shownVerified = verified; shell.refresh(); }
+        shell.file(j == null ? "no read yet" : j.id);
         bExport.setVisibility(verified ? View.VISIBLE : View.GONE);
         if (verified) style(bExport, false, true);
         if (running) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

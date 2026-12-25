@@ -75,7 +75,7 @@ public class CalTest {
         T.eq("56041519AE", d.part, "part");
         T.eq(262144, d.imageSize, "size");
         T.eq(15, d.tables.size(), "tables");
-        T.eq(5, d.scalars.size(), "scalars");
+        T.eq(11, d.scalars.size(), "scalars");
         T.eq(0x2868, d.table("sparkA").addr, "addr");
         CalDef.Scale s = d.table("sparkA").scale;
         T.eq("deg", s.unit, "unit");
@@ -87,8 +87,9 @@ public class CalTest {
         T.ok(d.table("iatRetard").scale.signed, "signed text");
         CalDef.Scale odd = d.scalars.get(3).scale;
         T.ok(!odd.parsed && odd.unit.equals("raw"), "unknown formula shows raw");
-        T.ok(d.table("sparkB").uncertain() && !d.table("sparkA").uncertain(), "confidence marks");
-        T.eq("Main spark B", d.table("sparkB").cleanName(), "clean name");
+        T.ok(d.table("iatRetard").uncertain() && !d.table("sparkA").uncertain(), "confidence marks");
+        T.eq("Charge temp spark retard", d.table("iatRetard").cleanName(), "clean name");
+        T.eq("egrOff", d.table("sparkB").unused, "EGR-on spark table is marked");
     }
 
     public static void gridAndAxes() {
@@ -177,12 +178,12 @@ public class CalTest {
         ImageDiff df = ImageDiff.compare(new CalImage(b, d), ref);
         T.eq(4, df.changedBytes, "bytes");
         T.eq(1, df.cells.size(), "one table cell");
-        T.eq("Main spark A", df.cells.get(0).table, "cell table");
+        T.eq("Main spark A (EGR off)", df.cells.get(0).table, "cell table");
         T.near(1.0, df.cells.get(0).valNew - df.cells.get(0).valOld, 1e-9, "+1 deg");
         T.eq(1, df.outside.size(), "outside run merged");
         T.eq(0x9000, df.outside.get(0).start, "outside start");
         T.eq(0x9002, df.outside.get(0).end, "outside end");
-        T.ok(df.lines(50).get(1).startsWith("Main spark A"), "line: " + df.lines(50));
+        T.ok(df.lines(50).get(1).startsWith("Main spark A (EGR off)"), "line: " + df.lines(50));
         T.ok(!ImageDiff.compare(ref, ref).any(), "identical");
     }
 
@@ -266,7 +267,7 @@ public class CalTest {
         b[r.addr[2][4]] += 1;
         CalTable cur = new CalImage(b, d).table(d.table("sparkA"));
         String s = CellInfo.describe(cur, r, 2, 4);
-        T.ok(s.contains("Main spark A") && s.contains("raw 0x17 (23)") && s.contains("11.5 deg") && s.contains("compare 11.0 (+0.5)"), s);
+        T.ok(s.contains("Main spark A (EGR off)") && s.contains("raw 0x17 (23)") && s.contains("11.5 deg") && s.contains("compare 11.0 (+0.5)"), s);
         T.ok(s.contains(String.format("@%06X", r.addr[2][4])), "address: " + s);
         T.ok(CellInfo.describe(cur, r, 0, 0).contains("same as compare file"), "unchanged cell");
         T.eq("", CellInfo.describe(cur, null, 99, 0), "out of range");

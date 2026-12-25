@@ -25,7 +25,7 @@ public final class GlRenderer implements TableRenderer {
     private CalTable cur, ref;
     private int[][] hits;
     private int mode = GRID;
-    private boolean showHits, ghost;
+    private boolean showHits, ghost, blocks;
 
     public GlRenderer(Context ctx) {
         this.ctx = ctx;
@@ -69,7 +69,7 @@ public final class GlRenderer implements TableRenderer {
     private void rebuildMesh(boolean newTable) {
         if (!isGrid()) { gl.setMesh(null, null, newTable); return; }
         boolean cmp = SurfaceMesh.compatible(cur, ref);
-        SurfaceMesh m = SurfaceMesh.build(cur, cmp ? ref : null, hits, showHits && hits != null, cmp);
+        SurfaceMesh m = SurfaceMesh.build(cur, cmp ? ref : null, hits, showHits && hits != null, cmp, blocks);
         gl.setMesh(m, LabelSet.build(cur, m, ctx.getResources().getDisplayMetrics().density), newTable);
         gl.setGhost(ghost && cmp);
     }
@@ -96,6 +96,12 @@ public final class GlRenderer implements TableRenderer {
     @Override public void setShowGhost(boolean on) {
         ghost = on;
         gl.setGhost(on && SurfaceMesh.compatible(cur, ref));
+    }
+
+    @Override public void setBlocks(boolean on) {
+        if (blocks == on) return;
+        blocks = on;
+        rebuildMesh(false);
     }
 
     @Override public void setSliceRow(int row) { slice.setRow(row); }

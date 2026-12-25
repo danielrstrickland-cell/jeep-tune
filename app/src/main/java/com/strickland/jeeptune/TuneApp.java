@@ -11,6 +11,7 @@ public final class TuneApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Ui.load(this);
         engine = new TuneEngine(this, new File(getFilesDir(), "reads"));
     }
 }
