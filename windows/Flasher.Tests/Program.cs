@@ -56,7 +56,7 @@ Console.WriteLine(real ? "image: real stock file" : "image: stand-in (set JEEP_S
 
 Pcm Link(SimCable sim, out SciChannel sci, List<string>? trace = null)
 {
-    sci = new SciChannel(sim);
+    sci = new SciChannel(sim) { NowMs = () => sim.Ms, Pause = ms => sim.Ms += ms };
     if (trace != null) sci.Trace = trace.Add;
     sci.Open();
     return new Pcm(sci);
@@ -170,6 +170,141 @@ try
     Check(img2.AsSpan().SequenceEqual(rom), "flaky line still reads true");
 }
 finally { Directory.Delete(dir, true); }
+
+// --- a cut-off request never turns into another command (SimCable throws on anything but 26 and idle 00s)
+for (int cut = 1; cut <= 3; cut++)
+{
+    var sim = new SimCable(rom);
+    Pcm pcm = Link(sim, out _);
+    sim.Write(0, 7, new byte[] { 0x26, 0x02, 0x28 }.Take(cut).ToArray(), 0, 0);   // 28 would be a memory write if it came first
+    byte[] part = pcm.LinkTest();
+    Check(ImageCheck.PartText(part, out _) == "56041519", $"link test recovers a request cut after {cut} byte(s)");
+}
+
+// --- speed test, trouble and reconnect on a slow cable
+Dictionary<uint, uint> Standard() => new() { [J2534.T1_MAX] = 20, [J2534.T2_MAX] = 100, [J2534.T3_MAX] = 50, [J2534.T4_MAX] = 20, [J2534.T5_MAX] = 100 };
+SimCable SlowCable(uint needsT1 = 0)
+{
+    var s = new SimCable(rom) { Slow = true, NeedsT1 = needsT1 };
+    foreach (var t in Standard()) s.Timers[t.Key] = t.Value;
+    return s;
+}
+for (int a = 0; a < 256; a++) Check(SpeedTest.Address(a) >> 8 < 16 && (SpeedTest.Address(a) & 255) < 16, "speed test address bytes are never commands");
+Check(Enumerable.Range(0, 256).Select(SpeedTest.Address).Distinct().Count() == 256, "256 different test addresses");
+{
+    var sim = SlowCable();
+    Pcm pcm = Link(sim, out SciChannel sci);
+    pcm.LinkTest();
+    var lines = new List<string>();
+    var test = new SpeedTest(pcm, null, lines.Add);
+    List<ReadMethod> m = test.Run(default);
+    Check(test.Results[0].MsPerByte > 400 && m[0].QuickSend && m[0].Timers!.Values.All(v => v == 2), "finds the fastest: " + m[0].Name);
+    Check(m[^1] == ReadMethod.AsBefore && sim.Timers.Values.All(v => v == 2), "old way kept as the last resort, winner left active");
+    Check(test.Results[^1].Bytes == 256 && test.Results[^1].Correct, "winner confirmed on 256 bytes");
+}
+{
+    var sim = SlowCable(needsT1: 8);
+    Pcm pcm = Link(sim, out SciChannel sci);
+    pcm.LinkTest();
+    var test = new SpeedTest(pcm, rom, _ => { });
+    List<ReadMethod> m = test.Run(default);
+    Check(m[0].Timers![J2534.T1_MAX] == 10 && m[0].Timers![J2534.T5_MAX] == 2, "backs T1 off alone when it is needed");
+    Check(test.Results.Any(r => !r.Correct), "the failed setting is reported");
+    Check(m.All(x => x.Timers == null || x.Timers.GetValueOrDefault(J2534.T1_MAX, 20u) >= 8), "a failed setting is never kept");
+}
+{
+    var sim = new SimCable(rom) { Slow = true };   // a cable that does not report its timers
+    Pcm pcm = Link(sim, out _);
+    pcm.LinkTest();
+    Check(new SpeedTest(pcm, null, _ => { }).Run(default)[0].QuickSend, "works without timer support");
+}
+{
+    var sim = new SimCable(rom) { FlipEvery = 7, Slow = true };
+    Pcm pcm = Link(sim, out _);
+    pcm.LinkTest();
+    List<ReadMethod> m = new SpeedTest(pcm, null, _ => { }).Run(default);
+    Check(m.All(x => !x.QuickSend), "a method that returns wrong values is refused");
+}
+string rdir = Path.Combine(Path.GetTempPath(), "jeepflasher-rtest-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(rdir);
+try
+{
+    LinkSession Session(SimCable sim, List<string> log)
+    {
+        var s = new LinkSession(() => sim, J2534.SCI_A_ENGINE, log.Add) { Setup = c => { c.NowMs = () => sim.Ms; c.Pause = ms => sim.Ms += ms; } };
+        s.Wait = (ms, _) => { sim.Ms += ms; if (sim.Ms > 60000) sim.PlugIn(); };
+        return s;
+    }
+    var quick = new[] { new ReadMethod("Quick send", QuickSend: true).With("Quick send", new[] { new KeyValuePair<uint, uint>(J2534.T2_MAX, 5) }), ReadMethod.AsBefore };
+
+    // Resume a .part from the old build, lose the cable in the middle of a request, carry on, end with a true image.
+    {
+        var sim = SlowCable();
+        var log = new List<string>();
+        LinkSession s = Session(sim, log);
+        string path = Path.Combine(rdir, "a.bin");
+        File.WriteAllBytes(path + ".part", rom.AsSpan(0, 9216).ToArray());
+        Pcm pcm = s.Connect();
+        s.Channel!.Trace = null;
+        sim.UnplugAfter = sim.Requests + 5000;
+        var stats = new ReadStats();
+        var job = new ReadJob(pcm, path) { Stats = stats, Reference = rom, Methods = quick, Recover = c => s.Reconnect(c, stats), Log = log.Add };
+        byte[] img = job.Run(null, default);
+        Check(img.AsSpan().SequenceEqual(rom) && File.ReadAllBytes(path).AsSpan().SequenceEqual(rom), "true image after a pulled cable");
+        s.Channel!.Use(ReadMethod.AsBefore);
+        Check(sim.Timers[J2534.T2_MAX] == 100, "normal cable timers are restored after a reconnect");
+        Check(stats.StartedAt == 9216 && stats.Reconnects == 1, $"resumed at 9216, reconnected {stats.Reconnects}x");
+        Check(stats.Compared == Pcm.FlashSize && stats.Differences == 0, $"all bytes compared: {stats.Compared}, {stats.Differences}");
+        Check(stats.Done == Pcm.FlashSize && stats.Millivolts == 12600, "live numbers");
+        Check(log.Any(l => l.StartsWith("timing to")), "timing lines");
+    }
+    // A method that goes bad during the read: misreads are caught against the backup file and a slower method takes over.
+    {
+        var sim = SlowCable();
+        var log = new List<string>();
+        Pcm pcm = Session(sim, log).Connect();
+        pcm.Channel.Trace = null;
+        sim.FlipEvery = 1501;
+        var stats = new ReadStats();
+        byte[] img = new ReadJob(pcm, Path.Combine(rdir, "b.bin")) { Stats = stats, Reference = rom, Methods = quick, Log = log.Add }.Run(null, default);
+        Check(img.AsSpan().SequenceEqual(rom), "misreads do not reach the file");
+        Check(stats.Misreads == 1 && stats.MethodName == "As before", $"fell back after a misread ({stats.Misreads}, {stats.MethodName})");
+    }
+    // The backup file is only compared: a true difference stays as the computer has it.
+    {
+        byte[] old = (byte[])rom.Clone();
+        old[0x286B] ^= 1; old[0x100] ^= 1;
+        Pcm pcm = Session(SlowCable(), new()).Connect();
+        pcm.Channel.Trace = null;
+        var stats = new ReadStats();
+        byte[] img = new ReadJob(pcm, Path.Combine(rdir, "c.bin")) { Stats = stats, Reference = old, Methods = quick }.Run(null, default);
+        Check(img.AsSpan().SequenceEqual(rom) && stats.Differences == 2 && stats.Misreads == 0, $"true differences are reported, not copied ({stats.Differences})");
+    }
+    // Another computer after the cable came back.
+    {
+        byte[] swapped = (byte[])rom.Clone();
+        swapped[Pcm.PartNumberAddr + 1] ^= 0x11;
+        var first = SlowCable();
+        var second = new SimCable(swapped);
+        bool lost = false;
+        var s = new LinkSession(() => lost ? second : first, J2534.SCI_A_ENGINE, _ => { }) { Wait = (_, _) => lost = true };
+        s.Setup = c => { c.NowMs = () => lost ? second.Ms : first.Ms; c.Pause = _ => { }; };
+        Pcm pcm = s.Connect();
+        s.Channel!.Trace = null;
+        first.UnplugAfter = first.Requests + 100;
+        Throws<WrongComputerException>(() => new ReadJob(pcm, Path.Combine(rdir, "d.bin")) { Methods = quick, Recover = c => s.Reconnect(c) }.Run(null, default), "a swapped computer stops the read");
+    }
+    // The results screen fits and says the right thing.
+    {
+        var r = new RunResult { Part = "56041519", Done = Pcm.FlashSize, Check = ImageCheck.Of(rom), Compared = Pcm.FlashSize, Used = "Quick send", Elapsed = TimeSpan.FromHours(26) };
+        r.Speeds.Add(new MethodResult(quick[0], true, 25.4, 48, ""));
+        r.Speeds.Add(new MethodResult(quick[1], false, 25.4, 3, "no valid answer at byte 4"));
+        Check(r.Headline.StartsWith("GOOD READ") && r.Body().Contains("26:00:00") && r.Body().Contains("> Quick send") && r.Body().Contains("FAIL"), "results text:\n" + r.Body());
+        r.Differences = 3;
+        Check(real || r.Headline.Contains("NOT VERIFIED"), "differences are not called good");
+    }
+}
+finally { Directory.Delete(rdir, true); }
 
 // =======================================================================================
 //  WRITE SIDE

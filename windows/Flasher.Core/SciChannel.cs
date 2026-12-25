@@ -19,6 +19,8 @@ public sealed class SciChannel : IDisposable
 
     /// <summary>Every request and answer, as text lines. The wizard shows and saves these.</summary>
     public Action<string>? Trace;
+    /// <summary>Called whenever answer bytes came in.</summary>
+    public Action? Answered;
 
     public string CableVersion { get; private set; } = "";
     public uint Baud { get; private set; }
@@ -27,8 +29,45 @@ public sealed class SciChannel : IDisposable
     // single transaction. WriteMs = time inside PassThruWriteMsgs; WaitMs = time waiting for and collecting the answer.
     public double WriteMs { get; private set; }
     public double WaitMs { get; private set; }
-    public long Transactions { get; private set; }
-    public void ResetTiming() { WriteMs = 0; WaitMs = 0; Transactions = 0; }
+    public int Transactions => _each.Count;
+    private readonly List<double> _each = new();
+    public void ResetTiming() { WriteMs = 0; WaitMs = 0; _each.Clear(); }
+    /// <summary>The time below which this share (0 to 1) of the round trips since the last reset finished.</summary>
+    public double Percentile(double share)
+    {
+        if (_each.Count == 0) return 0;
+        List<double> s = _each.OrderBy(x => x).ToList();
+        return s[Math.Min(s.Count - 1, (int)(s.Count * share))];
+    }
+
+    /// <summary>Clock and pause. Tests replace them so a simulated slow cable costs no real time.</summary>
+    public Func<double> NowMs = () => Ticks.Elapsed.TotalMilliseconds;
+    public Action<int> Pause = Thread.Sleep;
+    private static readonly Stopwatch Ticks = Stopwatch.StartNew();
+
+    /// <summary>Asks Windows for 1 ms (true) or normal (false) timer steps. Set by the app; the driver's own waits depend on it.</summary>
+    public Action<bool>? FineClock;
+
+    /// <summary>The cable's own SCI timers as found at open. Empty when the cable does not report them.</summary>
+    public IReadOnlyDictionary<uint, uint> DefaultTimers => _defaults;
+    /// <summary>Timers from the first connection. A driver may keep changed values over a reconnect; these stay the normal ones.</summary>
+    public IReadOnlyDictionary<uint, uint>? KnownTimers;
+    private readonly Dictionary<uint, uint> _defaults = new(), _now = new();
+    public ReadMethod Method { get; private set; } = ReadMethod.AsBefore;
+
+    /// <summary>Changes how the cable is driven. Only cable and Windows settings change; the Jeep sees the same requests.</summary>
+    public void Use(ReadMethod m)
+    {
+        foreach (KeyValuePair<uint, uint> d in _defaults)
+        {
+            uint want = m.Timers != null && m.Timers.TryGetValue(d.Key, out uint v) ? v : d.Value;
+            if (_now[d.Key] == want) continue;
+            _pt.SetConfig(_channel, d.Key, want);
+            _now[d.Key] = want;
+        }
+        FineClock?.Invoke(m.FineClock);
+        Method = m;
+    }
 
     public SciChannel(IPassThru pt, uint protocol = J2534.SCI_A_ENGINE)
     {
@@ -54,6 +93,14 @@ public sealed class SciChannel : IDisposable
         _pt.StartPassAllFilter(_channel, _protocol);
         _pt.ClearRx(_channel);
         Trace?.Invoke($"SCI {(_protocol == J2534.SCI_A_ENGINE ? "A" : "B")} engine channel open at {Baud} baud");
+        foreach (uint t in ReadMethod.TimerIds)
+            if (_pt.GetConfig(_channel, t) is uint v)
+            {
+                _now[t] = v;
+                _defaults[t] = KnownTimers != null && KnownTimers.TryGetValue(t, out uint known) ? known : v;
+            }
+        Trace?.Invoke("cable timers: " + (_defaults.Count == 0 ? "not reported"
+            : string.Join(", ", _now.Select(d => $"{ReadMethod.TimerName(d.Key)}={d.Value}"))) + $"; loopback={_pt.GetConfig(_channel, J2534.LOOPBACK)?.ToString() ?? "?"}");
     }
 
     public double BatteryVolts() => _pt.ReadVbatt(_device) / 1000.0;
@@ -86,33 +133,31 @@ public sealed class SciChannel : IDisposable
     /// </summary>
     public byte[] Transact(byte[] tx, int expect, int timeoutMs, int quietMs = 0)
     {
-        if (tx.Length > 0)
-        {
-            var w = Stopwatch.StartNew();
-            _pt.Write(_channel, _protocol, tx, 0, WriteTimeoutMs);   // empty tx = listen only (polling)
-            w.Stop();
-            WriteMs += w.Elapsed.TotalMilliseconds;
-        }
+        double t0 = NowMs();
+        // Timeout 0 = the driver queues the message and returns; otherwise it holds the call until the message is out.
+        if (tx.Length > 0) _pt.Write(_channel, _protocol, tx, 0, Method.QuickSend ? 0 : WriteTimeoutMs);   // empty tx = listen only
+        double sent = NowMs(), last = sent, now = sent;
         var rx = new List<byte>(expect > 0 ? expect : 16);
-        var total = Stopwatch.StartNew();
-        var quiet = Stopwatch.StartNew();
-        while (total.ElapsedMilliseconds < timeoutMs)
+        while (now - sent < timeoutMs)
         {
             if (expect > 0 && rx.Count >= expect) break;
-            if (quietMs > 0 && rx.Count > 0 && quiet.ElapsedMilliseconds >= quietMs) break;
-            long left = timeoutMs - total.ElapsedMilliseconds;
-            uint wait = (uint)Math.Max(1, Math.Min(left, quietMs > 0 ? quietMs : 50));
+            if (quietMs > 0 && rx.Count > 0 && now - last >= quietMs) break;
+            double left = timeoutMs - (now - sent);
+            uint wait = (uint)Math.Max(1, Math.Min(left, quietMs > 0 ? quietMs : Method.QuickSend ? 500 : 50));
             PassThruMsg? m = _pt.Read(_channel, wait);
+            now = NowMs();
             if (m == null) continue;
             if ((m.RxStatus & J2534.RX_TX_MSG_TYPE) != 0) continue;   // the cable's note about our own send
             if (m.Data.Length == 0) continue;
             rx.AddRange(m.Data);
-            quiet.Restart();
+            last = now;
         }
         byte[] got = rx.ToArray();
-        WaitMs += total.Elapsed.TotalMilliseconds;
-        Transactions++;
-        Trace?.Invoke($"TX {Hex(tx)} | RX {(got.Length == 0 ? "nothing" : Hex(got))} | {total.ElapsedMilliseconds} ms");
+        WriteMs += sent - t0;
+        WaitMs += now - sent;
+        _each.Add(now - t0);
+        if (got.Length > 0) Answered?.Invoke();
+        Trace?.Invoke($"TX {Hex(tx)} | RX {(got.Length == 0 ? "nothing" : Hex(got))} | send {sent - t0:0.0} + wait {now - sent:0.0} ms");
         return got;
     }
 
@@ -120,6 +165,7 @@ public sealed class SciChannel : IDisposable
 
     public void Dispose()
     {
+        if (_channelOpen) { try { Use(ReadMethod.AsBefore); } catch (PassThruException) { /* the cable may be gone */ } }
         if (_channelOpen) { try { _pt.Disconnect(_channel); } catch (PassThruException) { } _channelOpen = false; }
         if (_deviceOpen) { try { _pt.Close(_device); } catch (PassThruException) { } _deviceOpen = false; }
     }

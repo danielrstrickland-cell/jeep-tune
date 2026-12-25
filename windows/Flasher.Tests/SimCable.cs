@@ -37,9 +37,30 @@ sealed class SimCable(byte[] rom) : IPassThru
 
     public void Disconnect(uint c) { Calls.Add("Disconnect"); _connected = false; }
     public uint StartPassAllFilter(uint c, uint p) { Calls.Add("Filter"); return 3; }
-    public void ClearRx(uint c) { _rx.Clear(); _req.Clear(); }
+    public void ClearRx(uint c) => _rx.Clear();   // the cable's buffer only: a half request stays in the computer
     public uint ReadVbatt(uint d) { Calls.Add("Vbatt"); return Millivolts; }
     public string Version(uint d) => "sim 1.0";
+
+    // A slow cable on its own clock: a blocking send, a reply that is only handed over once the cable's timers ran out.
+    public double Ms;
+    public bool Slow = false;
+    public double SendMs = 150, PcmMs = 14;
+    public readonly Dictionary<uint, uint> Timers = new();
+    public uint NeedsT1 = 0;              // T1 below this cuts requests short
+    public int UnplugAfter = -1;          // the cable goes away after this many requests, once
+    public int FlipEvery = 0;             // every n-th value is wrong when the Quick (0 ms) send is used
+    public int Zeros = 0;
+    private double _ready;
+    public void Pull() { _gone = true; }
+    private bool _gone;
+    public void PlugIn() { _gone = false; }
+
+    public uint? GetConfig(uint c, uint p) => Timers.TryGetValue(p, out uint v) ? v : null;
+    public void SetConfig(uint c, uint p, uint v)
+    {
+        if (!Timers.ContainsKey(p)) throw new PassThruException("SET_CONFIG", 1, "");
+        Timers[p] = v;
+    }
 
     // Read-only cable: the programming calls must never be reached on the read path.
     public void SetProgrammingVoltage(uint d, uint pin, uint mv) => throw new InvalidOperationException("read-only sim has no programming voltage");
@@ -49,6 +70,21 @@ sealed class SimCable(byte[] rom) : IPassThru
     {
         if (!_connected) throw new PassThruException("PassThruWriteMsgs", 0x02, "");
         if (txFlags != 0) throw new InvalidOperationException("TxFlags must stay 0, got 0x" + txFlags.ToString("X"));
+        if (_gone) throw new PassThruException("PassThruWriteMsgs", J2534.ERR_NOT_CONNECTED, "");
+        if (UnplugAfter >= 0 && Requests >= UnplugAfter) { UnplugAfter = -1; _gone = true; _req.AddRange(data.Take(2)); return; }
+        if (Slow)
+        {
+            if (timeoutMs > 0) Ms += SendMs;
+            _ready = Ms + PcmMs + Timers.Values.Sum(v => (double)v);
+            // Request cut short: the computer keeps a half request, as the real one does.
+            if (data.Length == 4 && Timers.TryGetValue(J2534.T1_MAX, out uint t1) && t1 < NeedsT1) data = data.Take(3).ToArray();
+        }
+        if (_req.Count == 0 && data.Length == 1 && data[0] == 0)   // idle: a byte below 10 is echoed as 00 and ignored
+        {
+            Zeros++;
+            if (Answering) _rx.Enqueue(new PassThruMsg(new byte[] { 0 }, 0));
+            return;
+        }
         if (_req.Count == 0 && data[0] != 0x26)
             throw new InvalidOperationException("only command 26 may be sent, got " + SciChannel.Hex(data));
         if (TxNotes) _rx.Enqueue(new PassThruMsg(data, J2534.RX_TX_MSG_TYPE));
@@ -68,7 +104,9 @@ sealed class SimCable(byte[] rom) : IPassThru
             Requests++;
             MaxAddrSeen = Math.Max(MaxAddrSeen, addr);
             if (DropAnswers > 0) { DropAnswers--; continue; }
-            outBytes.Add(addr < rom.Length ? rom[addr] : (byte)0xFF);
+            byte val = addr < rom.Length ? rom[addr] : (byte)0xFF;
+            if (FlipEvery > 0 && timeoutMs == 0 && Requests % FlipEvery == 0) val ^= 0x10;
+            outBytes.Add(val);
         }
         if (outBytes.Count == 0) return;
         if (OneMessagePerByte) foreach (byte b in outBytes) _rx.Enqueue(new PassThruMsg(new[] { b }, 0));
@@ -77,7 +115,8 @@ sealed class SimCable(byte[] rom) : IPassThru
 
     public PassThruMsg? Read(uint c, uint timeoutMs)
     {
-        if (_rx.Count > 0) return _rx.Dequeue();
-        return null;   // a real cable would wait; the test does not need to
+        if (_rx.Count > 0 && _ready <= Ms + timeoutMs) { Ms = Math.Max(Ms, _ready); return _rx.Dequeue(); }
+        Ms += timeoutMs;
+        return null;
     }
 }

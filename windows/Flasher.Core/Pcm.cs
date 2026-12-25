@@ -1,6 +1,9 @@
 namespace JeepFlasher.Core;
 
-public sealed class LinkException(string message) : Exception(message);
+public class LinkException(string message) : Exception(message);
+
+/// <summary>The computer may be holding something other than a read request. Nothing more may be sent until the key has been cycled.</summary>
+public sealed class KeyCycleException(string message) : LinkException(message);
 
 /// <summary>How an answer to "26 HH MM LL" arrives through this cable. Every accepted shape carries the address back.</summary>
 public enum AnswerShape
@@ -15,7 +18,7 @@ public enum AnswerShape
 
 /// <summary>
 /// Reads the JTEC engine computer with SCI command 26 (read one flash byte), the same command Jeep Tune used for the
-/// stock backup. This is the only command the class can send.
+/// stock backup. This is the only command the class can send. After a bad answer it also sends 00 bytes, see <see cref="Resync"/>.
 /// </summary>
 public sealed class Pcm(SciChannel sci)
 {
@@ -65,7 +68,30 @@ public sealed class Pcm(SciChannel sci)
             }
             return -1;
         }
-        return Parse(sci.Transact(rq, shape == AnswerShape.Echo ? 5 : 4, TimeoutMs), addr, shape);
+        byte[] all = sci.Transact(rq, shape == AnswerShape.Echo ? 5 : 4, TimeoutMs);
+        // Something came back but no 26: the command byte itself was lost, so the address bytes may have been read as a command.
+        if (shape == AnswerShape.Echo && all.Length > 0 && Array.IndexOf(all, (byte)0x26) < 0)
+            throw new KeyCycleException($"garbled answer at 0x{addr:X5} ({SciChannel.Hex(all)}). Turn the key OFF, wait 10 seconds, turn it ON, then start again");
+        return Parse(all, addr, shape);
+    }
+
+    /// <summary>Requests that had to be repeated since this connection was made.</summary>
+    public int Retries { get; private set; }
+
+    /// <summary>One flash byte with a single try, or -1. For the speed test, where a miss is a result.</summary>
+    public int TryByte(int addr) => ReadOnce(addr, Shape ?? throw new InvalidOperationException("run the link test first"));
+
+    /// <summary>
+    /// Clears a half-received request out of the engine computer. Without this, the bytes of the NEXT request would finish
+    /// the old one and its leftover address bytes could be taken as commands (24, 27, 28 and 29 write memory).
+    /// From the 56041519AE code (dispatcher 0x0C958): 26 takes 3 more bytes, so three 00s always finish it, as a read of a
+    /// real address; and with nothing pending, a byte below 10 is echoed as 00 and ignored.
+    /// </summary>
+    public void Resync()
+    {
+        sci.Pause(100);
+        for (int i = 0; i < 3; i++) sci.Transact(new byte[] { 0 }, 0, 500, 60);
+        sci.ClearRx();
     }
 
     /// <summary>One flash byte, up to 3 tries. Needs <see cref="LinkTest"/> first.</summary>
@@ -74,10 +100,11 @@ public sealed class Pcm(SciChannel sci)
         AnswerShape shape = Shape ?? throw new InvalidOperationException("run the link test first");
         for (int attempt = 0; attempt < 3; attempt++)
         {
-            if (attempt > 0) { Thread.Sleep(100); sci.ClearRx(); }
+            if (attempt > 0) { Retries++; Resync(); }
             int v = ReadOnce(addr, shape);
             if (v >= 0) return (byte)v;
         }
+        Resync();
         throw new LinkException($"no valid answer for address 0x{addr:X5} after 3 tries");
     }
 
@@ -88,6 +115,7 @@ public sealed class Pcm(SciChannel sci)
     public byte[] LinkTest()
     {
         Shape = null;
+        Resync();   // an earlier run may have been cut off in the middle of a request
         // Listen until the line goes quiet, so the true answer shape shows in the trace whatever it is.
         byte[] first = sci.Transact(Request(PartNumberAddr), 0, 1500, 120);
         AnswerShape[] order =
@@ -96,8 +124,7 @@ public sealed class Pcm(SciChannel sci)
             : new[] { AnswerShape.ByteByByte };
         foreach (AnswerShape shape in order)
         {
-            Thread.Sleep(60);
-            sci.ClearRx();
+            Resync();
             byte[] part = new byte[4];
             bool ok = true;
             for (int i = 0; i < 4 && ok; i++)

@@ -17,9 +17,20 @@ public sealed class WizardForm : Form
     private int _page;
 
     // state
-    private NativePassThru? _native;
-    private SciChannel? _sci;
-    private Pcm? _pcm;
+    private LinkSession? _link;
+    private SciChannel? _sci => _link?.Channel;
+    private Pcm? _pcm => _link?.Pcm;
+    private bool _relink;                       // the last run ended in an error: connect afresh before the next one
+    private byte[]? _reference;                 // the dongle backup to compare with, picked by the user, only ever read
+    private List<ReadMethod>? _methods;         // from the speed test, fastest first
+    private readonly List<MethodResult> _speeds = new();
+    private ReadStats? _stats;
+    private RunResult? _result;
+    private DateTime _runStart;
+    private readonly Queue<(DateTime At, int Done)> _recent = new();
+    private string _logPath = "";
+    private readonly StringBuilder _unsaved = new();
+    private readonly System.Windows.Forms.Timer _tick = new() { Interval = 1000 };
     private string _part = "";
     private byte[]? _image;
     private string _imagePath = "";
@@ -39,7 +50,8 @@ public sealed class WizardForm : Form
     private readonly Label _linkStatus = new();
     private readonly TextBox _linkLog = new();
     private readonly Button _saveLog = new(), _retest = new();
-    private readonly Label _readFile = new(), _readStatus = new();
+    private readonly Label _readFile = new(), _readStatus = new(), _refFile = new();
+    private readonly Button _pickRef = new(), _showResult = new();
     private readonly ProgressBar _bar = new();
     private readonly Button _startStop = new();
     private readonly TextBox _verify = new();
@@ -55,7 +67,7 @@ public sealed class WizardForm : Form
 
     public WizardForm()
     {
-        Text = "Jeep Flasher";
+        Text = "Jeep Flasher 0.2";
         Font = new Font("Tahoma", 8.25f);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -94,6 +106,8 @@ public sealed class WizardForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         ShowPage(0);
         FormClosing += OnClosing;
+        _tick.Tick += (_, _) => { ShowLive(); SaveUnsavedLog(); };
+        _tick.Start();
     }
 
     // ---------- look
@@ -154,7 +168,7 @@ public sealed class WizardForm : Form
                 + "  \u2022  Install the Mongoose driver from Drew Technologies.\n"
                 + "  \u2022  Plug the cable into the laptop and the Jeep.\n"
                 + "  \u2022  Key ON, engine OFF. Laptop on its charger.\n"
-                + "  \u2022  A battery charger on the Jeep is a good idea: the read takes a while.", 16, 122, 360, 100);
+                + "  \u2022  Use a battery charger on the Jeep: the read takes a while.", 16, 122, 360, 100);
         Para(p, "Reading and verifying work now. Writing is built and gated: it stays locked until a verified backup "
                 + "exists and its protocol has been confirmed for this computer on the real cable.", 16, 232, 360, 44);
         Para(p, "To continue, click Next.", 16, 320, 360, 16);
@@ -196,21 +210,31 @@ public sealed class WizardForm : Form
 
         // 4 read
         p = NewPanel();
-        Para(p, "The read is saved to:", 40, 14, 480, 16);
-        _readFile.SetBounds(40, 32, 480, 30);
+        _readFile.SetBounds(40, 6, 480, 16);
+        _readFile.AutoEllipsis = true;
         p.Controls.Add(_readFile);
-        _bar.SetBounds(40, 74, 480, 20);
+        Btn(_pickRef, "&Backup file...", 40, 26, (_, _) => PickReference());
+        _pickRef.Width = 100;
+        _refFile.SetBounds(148, 30, 372, 16);
+        _refFile.AutoEllipsis = true;
+        _refFile.Text = "Optional: your dongle backup, compared byte by byte while it reads.";
+        p.Controls.AddRange(new Control[] { _pickRef, _refFile });
+        _bar.SetBounds(40, 58, 480, 18);
         _bar.Maximum = Pcm.FlashSize;
         _bar.Style = ProgressBarStyle.Blocks;
         p.Controls.Add(_bar);
-        _readStatus.SetBounds(40, 102, 480, 48);
+        _readStatus.SetBounds(40, 82, 480, 132);
+        _readStatus.Font = new Font("Courier New", 8.25f);
+        _readStatus.UseMnemonic = false;
         p.Controls.Add(_readStatus);
-        Btn(_startStop, "&Start", 40, 156, (_, _) => StartOrStopRead(_secondPending));
-        p.Controls.Add(_startStop);
-        Para(p, "You can stop at any time. The wizard keeps what it has and picks up there next time, "
-                + "even after the laptop was closed or the cable came out.\n\n"
-                + "Keep the key ON and do not start the engine while it reads.", 40, 196, 480, 70);
-        AddBody(p, "Read the Engine Computer", "All 256 KB are read one byte at a time, so it is slow. Once it is under way the screen shows a live time estimate. It resumes where it stops, so a dropped cable or a closed lid never means starting over.");
+        Btn(_startStop, "&Start", 40, 220, (_, _) => StartOrStopRead(_secondPending));
+        Btn(_showResult, "Show &results", 122, 220, (_, _) => ShowResult());
+        _showResult.Width = 100;
+        _showResult.Enabled = false;
+        p.Controls.AddRange(new Control[] { _startStop, _showResult });
+        Para(p, "Start runs a speed test, then reads with the fastest correct method. If the cable drops out it connects again by itself. "
+                + "You can stop at any time; it picks up there next time. Keep the key ON and do not start the engine.", 40, 252, 480, 42);
+        AddBody(p, "Read the Engine Computer", "All 256 KB are read one byte at a time. The time left is measured while it runs.");
 
         // 5 verify
         p = NewPanel();
@@ -281,6 +305,15 @@ public sealed class WizardForm : Form
     {
         ShowPage(i);
         if (i == 1) { _drivers.Items.Clear(); _drivers.Items.Add("(installed cable drivers are listed here)"); }
+        if (i == 3)
+        {
+            _readFile.Text = "Saved to: (your Documents)\\JeepFlasher\\pcm-56041519-read.bin";
+            _bar.Value = 96000;
+            _readStatus.Text = LiveText(new ReadStats
+            {
+                Doing = "Reading (EXAMPLE PICTURE)", MethodName = "Example method", Done = 96000, StartedAt = 9216, Compared = 96000, Millivolts = 12400,
+            }, TimeSpan.FromMinutes(100), 100);
+        }
         _next.Enabled = true;
     }
 
@@ -297,6 +330,8 @@ public sealed class WizardForm : Form
         _next.Enabled = canNext && !_busy;
         _retest.Enabled = !_busy;
         _compare.Enabled = _readAgain.Enabled = !_busy && _image != null;
+        _pickRef.Enabled = !_busy;
+        _showResult.Enabled = !_busy && _result != null;
     }
 
     private void Go(int dir)
@@ -335,20 +370,68 @@ public sealed class WizardForm : Form
 
     // ---------- link test
 
-    private void Log(string line)
+    /// <summary>For the log file and the saved log only. Used for single requests, which must not cost screen time.</summary>
+    private void LogQuiet(string line)
     {
         string stamped = DateTime.Now.ToString("HH:mm:ss.fff") + "  " + line;
-        lock (_log) _log.AppendLine(stamped);
-        if (IsHandleCreated) BeginInvoke(() => { if (_linkLog.TextLength < 60000) _linkLog.AppendText(stamped + "\r\n"); });
+        lock (_log) { _log.AppendLine(stamped); _unsaved.AppendLine(stamped); }
+    }
+
+    private void Log(string line)
+    {
+        LogQuiet(line);
+        if (IsHandleCreated) BeginInvoke(() => { if (_linkLog.TextLength < 60000) _linkLog.AppendText(line + "\r\n"); });
+    }
+
+    /// <summary>The log saves itself next to the program (the flash drive), or in Documents when that is read-only.</summary>
+    private void SaveUnsavedLog()
+    {
+        string text;
+        lock (_log)
+        {
+            if (_unsaved.Length == 0) return;
+            text = _unsaved.ToString();
+            _unsaved.Clear();
+        }
+        string name = $"jeepflasher-log-{DateTime.Now:yyyyMMdd-HHmmss}.txt";
+        foreach (string path in _logPath.Length > 0 ? new[] { _logPath } : new[] { Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name), Path.Combine(Folder(), name) })
+        {
+            try { File.AppendAllText(path, text); _logPath = path; return; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* try the next place */ }
+        }
+        // Nowhere to write just now (drive pulled or full): keep the text for the next try.
+        lock (_log) _unsaved.Insert(0, text);
+        _logPath = "";
+    }
+
+    [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint ms);
+    [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint ms);
+    private bool _fine;
+    private void FineClock(bool on)
+    {
+        if (on == _fine) return;
+        _fine = on;
+        if (on) timeBeginPeriod(1); else timeEndPeriod(1);
+    }
+
+    /// <summary>The Drew Tech driver can write its own debug log. If it does, that slows every call, so it is worth knowing.</summary>
+    private void NoteDriverLogs()
+    {
+        try
+        {
+            var dir = new DirectoryInfo(@"C:\DrewTech\Logs");
+            if (!dir.Exists) { Log("driver debug logs: no folder"); return; }
+            foreach (FileInfo f in dir.GetFiles().OrderByDescending(f => f.LastWriteTime).Take(5))
+                Log($"driver debug log: {f.Name}, {f.Length:N0} bytes, last written {f.LastWriteTime:yyyy-MM-dd HH:mm}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log("driver debug logs: " + e.Message); }
     }
 
     private void CloseCable()
     {
-        _pcm = null;
-        _sci?.Dispose();
-        _sci = null;
-        _native?.Dispose();
-        _native = null;
+        _link?.Close();
+        _link = null;
+        FineClock(false);
     }
 
     private void StartLinkTest()
@@ -367,17 +450,16 @@ public sealed class WizardForm : Form
                 CloseCable();
                 Log($"driver: {driver.Name} ({driver.Dll})");
                 if (!driver.DllExists) throw new LinkException("The driver file is missing: " + driver.Dll);
-                _native = new NativePassThru(driver.Dll);
-                _sci = new SciChannel(_native, protocol) { Trace = Log };
-                _sci.Open();
-                double volts = _sci.BatteryVolts();
+                NoteDriverLogs();
+                _link = new LinkSession(() => new NativePassThru(driver.Dll), protocol, Log)
+                {
+                    Setup = c => { c.FineClock = FineClock; c.Answered = () => _stats?.Good(); },
+                };
+                _link.Connect();
+                double volts = _link.Volts;
                 _lastVolts = volts;
-                Log($"battery {volts:0.0} V");
-                var pcm = new Pcm(_sci);
-                byte[] part = pcm.LinkTest();
-                _part = ImageCheck.PartText(part, out bool bcd);
-                _pcm = pcm;
-                status = $"Connected.  Cable: {_sci.CableVersion}\n"
+                _part = ImageCheck.PartText(_link.Part, out bool bcd);
+                status = $"Connected.  Cable: {_link.Channel!.CableVersion}\n"
                          + $"Engine computer part number: {_part}{(bcd ? "" : "  (not a normal part number)")}"
                          + (_part == ImageCheck.StockPart ? "  - matches your 5.9 computer." : "  - this is NOT 56041519 (spare computer?).") + "\n"
                          + $"Battery: {volts:0.0} V{(volts < 11.5 ? "  - LOW, put a charger on before a long read." : "")}\n"
@@ -393,7 +475,10 @@ public sealed class WizardForm : Form
             {
                 // A fresh connection may be a different computer: an earlier read no longer counts.
                 _image = null;
-                _secondReadMatches = _secondPending = _backupVerified = false;
+                _secondReadMatches = _secondPending = _backupVerified = _relink = false;
+                _methods = null;
+                _speeds.Clear();
+                _result = null;
                 _startStop.Enabled = true;
                 _busy = false;
                 _linkStatus.Text = status;
@@ -435,13 +520,86 @@ public sealed class WizardForm : Form
     {
         if (_image != null) return;
         _imagePath = PickPath("read");
-        _readFile.Text = _imagePath;
+        _readFile.Text = "Saved to: " + _imagePath;
         int saved = _pcm == null ? 0 : new ReadJob(_pcm, _imagePath).Saved();
         _bar.Value = saved;
         _readStatus.Text = saved > 0
             ? $"An earlier read stopped at {saved * 100 / Pcm.FlashSize}%. Click Start to continue it."
             : "Click Start to begin.";
         _startStop.Text = "&Start";
+    }
+
+    private void PickReference()
+    {
+        using var dlg = new OpenFileDialog { Filter = "Flash image|*.bin|All files|*.*", Title = "Your dongle backup of this computer" };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            byte[] b = File.ReadAllBytes(dlg.FileName);
+            string name = Path.GetFileName(dlg.FileName);
+            ImageCheck c = ImageCheck.Of(b);
+            if (!c.SizeOk) { _reference = null; _refFile.Text = $"{name} is not a 256 KB backup, so it is not used."; return; }
+            if (c.PartNumber != _part) { _reference = null; _refFile.Text = $"{name} is for part {c.PartNumber}, not {_part}, so it is not used."; return; }
+            _reference = b;
+            _refFile.Text = $"Comparing with {name}" + (c.IsStock ? " (your verified stock backup)" : "");
+            Log("backup file chosen: " + (c.IsStock ? "the verified stock backup" : "SHA-256 " + c.Sha256));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _reference = null; _refFile.Text = "Could not read the file: " + e.Message; }
+    }
+
+    private static string Span(TimeSpan t) => $"{(int)t.TotalHours}:{t:mm\\:ss}";
+
+    /// <param name="msPerByte">Speed over about the last minute, 0 = not known yet.</param>
+    private static string LiveText(ReadStats s, TimeSpan elapsed, double msPerByte)
+    {
+        double quiet = s.SecondsSinceGood;
+        string left = msPerByte > 0 ? "about " + Span(TimeSpan.FromMilliseconds((Pcm.FlashSize - s.Done) * msPerByte)) + " at this speed" : "measuring";
+        return $"Now:        {s.Doing}\n"
+             + $"Method:     {(s.MethodName.Length > 0 ? s.MethodName : "-")}\n"
+             + $"Done:       {s.Done:N0} of {Pcm.FlashSize:N0} bytes ({s.Done * 100.0 / Pcm.FlashSize:0.0}%)\n"
+             + $"Speed:      {(msPerByte > 0 ? $"{msPerByte:0.0} ms per byte, {1000 / msPerByte:0.0} bytes per second" : "measuring")}\n"
+             + $"Elapsed:    {Span(elapsed)}    Left: {left}\n"
+             + $"Last reply: {(quiet < 2 ? "just now" : $"{quiet:0} seconds ago")}\n"
+             + $"Repeats:    {s.Retries}    Misreads: {s.Misreads}    Reconnects: {s.Reconnects}\n"
+             + $"Jeep:       {(s.Millivolts > 0 ? $"{s.Millivolts / 1000.0:0.0} V{(s.Millivolts < 12000 ? "  LOW, use a charger" : "")}" : "-")}\n"
+             + (s.Compared < 0 ? "Backup:     no file chosen" : $"Backup:     {s.Compared:N0} bytes compared, {s.Differences:N0} differ");
+    }
+
+    /// <summary>Once a second: shows the worker's numbers. Labels repaint only when their text changes.</summary>
+    private void ShowLive()
+    {
+        if (!_busy || _stats == null || _page != 3) return;
+        DateTime now = DateTime.Now;
+        int done = _stats.Done;
+        double ms = 0;
+        if (done > _stats.StartedAt)
+        {
+            _recent.Enqueue((now, done));
+            while (_recent.Count > 61) _recent.Dequeue();
+            var (at, was) = _recent.Peek();
+            if (done > was && (now - at).TotalSeconds >= 3) ms = (now - at).TotalMilliseconds / (done - was);
+        }
+        string text = LiveText(_stats, now - _runStart, ms);
+        if (_readStatus.Text != text) _readStatus.Text = text;
+        int bar = Math.Min(done, _bar.Maximum);
+        if (_bar.Value != bar) _bar.Value = bar;
+    }
+
+    private void ShowResult()
+    {
+        if (_result == null) return;
+        using var f = new ResultsForm(_result, Screen.FromControl(this).WorkingArea);
+        f.ShowDialog(this);
+    }
+
+    /// <summary>For the CI pictures only: the results screen with made-up numbers, at the size of an old laptop.</summary>
+    public static Form ResultsForPicture()
+    {
+        var r = new RunResult { Outcome = "EXAMPLE PICTURE, NOT A REAL READ", Part = "56041519", Done = 96000, StartedAt = 9216, Compared = 96000, Volts = 12.4, Elapsed = TimeSpan.FromMinutes(100), Reading = TimeSpan.FromMinutes(95), Used = "Example B", LogFile = "jeepflasher-log-example.txt" };
+        r.Speeds.Add(new MethodResult(ReadMethod.AsBefore, true, 300, 48, ""));
+        foreach (string n in new[] { "Quick send", "Quick send, fine clock", "Cable waits 20 ms", "Cable waits 10 ms", "Example B", "Cable waits 2 ms", "T4 = 10 ms", "T4 = 5 ms", "T1 = 10 ms", "T1 = 5 ms", "T3 = 10 ms", "T3 = 5 ms", "T2 = 10 ms", "T5 = 10 ms" })
+            r.Speeds.Add(new MethodResult(new ReadMethod(n), n != "Cable waits 2 ms", 100, 48, ""));
+        return new ResultsForm(r, new Rectangle(0, 0, 1024, 738));
     }
 
     [DllImport("kernel32.dll")]
@@ -451,7 +609,7 @@ public sealed class WizardForm : Form
     private void StartOrStopRead(bool second)
     {
         if (_busy) { _stop?.Cancel(); return; }
-        if (_pcm == null) return;
+        if (_link == null || _part.Length == 0) return;
         // Low-battery warning: a long read can be interrupted if the Jeep's voltage sags. It resumes, not restarts,
         // but a charger gives a clean run. Healthy key-on is ~12.4-12.6 V; warn below 12.2 V.
         if (_lastVolts > 0 && _lastVolts < 12.2
@@ -459,37 +617,59 @@ public sealed class WizardForm : Form
                 $"The Jeep battery read {_lastVolts:0.0} V, which is low.\n\nA full read takes a while. If the voltage sags it can interrupt the read \u2014 it will resume where it stopped, not start over, but a charger on the Jeep gives a clean run.\n\nStart the read anyway?",
                 "Low Jeep battery", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.No)
             return;
-        Pcm pcm = _pcm;
+        LinkSession link = _link;
         string path = second ? PickPath("check") : _imagePath;
-        if (second) { _readFile.Text = path; }
+        _readFile.Text = "Saved to: " + path;
         _busy = true;
         _stop = new CancellationTokenSource();
         CancellationToken token = _stop.Token;
         _startStop.Text = "&Stop";
         _startStop.Enabled = true;
+        var stats = new ReadStats { Millivolts = (int)(_lastVolts * 1000) };
+        _stats = stats;
+        _runStart = DateTime.Now;
+        _recent.Clear();
+        byte[]? reference = _reference;
         UpdateButtons();
-        var job = new ReadJob(pcm, path);
-        int startAt = job.Saved();
-        DateTime t0 = DateTime.Now;
-        Action<string>? oldTrace = _sci!.Trace;
-        _sci.Trace = null;   // 262,144 lines would bury the log; errors are still logged below
-        Log($"read started: {path} (from {startAt})");
+        ShowLive();
+        Log($"read started: {path}, backup file {(reference == null ? "not chosen" : "chosen")}, {Environment.OSVersion}, program 0.2");
         Task.Run(() =>
         {
             string status;
             byte[]? img = null;
+            DateTime? reading = null;
             try
             {
                 SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);   // keep the laptop awake
-                img = job.Run(done => BeginInvoke(() =>
+                Pcm pcm = _relink || link.Pcm == null ? link.Reconnect(token, stats) : link.Pcm;
+                _relink = false;
+                stats.Done = stats.StartedAt = new ReadJob(pcm, path) { Stats = stats }.Saved();
+                for (int tries = 0; _methods == null; tries++)
                 {
-                    _bar.Value = done;
-                    double secs = (DateTime.Now - t0).TotalSeconds;
-                    int got = done - startAt;
-                    string eta = got > 2048 ? TimeSpan.FromSeconds((Pcm.FlashSize - done) * secs / got).ToString(@"h\:mm\:ss") : "working it out";
-                    _readStatus.Text = $"{done:N0} of {Pcm.FlashSize:N0} bytes  ({done * 100 / Pcm.FlashSize}%)\nTime left: {eta}";
-                }), token, line => BeginInvoke(() => Log(line)));
-                status = "Read complete. Click Next to verify it.";
+                    try
+                    {
+                        pcm.Channel.Trace = LogQuiet;   // every request of the speed test goes in the log file
+                        var test = new SpeedTest(pcm, reference, Log, what => stats.Doing = what);
+                        try { _methods = test.Run(token); }
+                        finally { _speeds.Clear(); _speeds.AddRange(test.Results); }
+                    }
+                    catch (Exception e) when (e is PassThruException)
+                    {
+                        Log("speed test: link lost: " + e.Message);
+                        pcm = link.Reconnect(token, stats);
+                        stats.Reconnects++;
+                        if (tries >= 1) _methods = new List<ReadMethod> { ReadMethod.AsBefore };
+                    }
+                }
+                pcm.Channel.Trace = null;   // 262,144 lines would bury the log; trouble is still logged
+                var job = new ReadJob(pcm, path)
+                {
+                    Stats = stats, Reference = reference, Methods = _methods, Recover = c => link.Reconnect(c, stats), Log = Log,
+                };
+                reading = DateTime.Now;
+                img = job.Run(null, token);
+                stats.Doing = "Read complete";
+                status = "Read complete. Click Next for the full check.";
                 Log("read complete");
             }
             catch (OperationCanceledException)
@@ -497,18 +677,29 @@ public sealed class WizardForm : Form
                 status = "Stopped. What was read is kept. Click Start to continue.";
                 Log("read stopped by user");
             }
-            catch (Exception e) when (e is LinkException or PassThruException or IOException)
+            catch (Exception e) when (e is LinkException or PassThruException or IOException or UnauthorizedAccessException or DllNotFoundException)
             {
-                status = "The read stopped: " + e.Message + "\nWhat was read is kept. Check the cable and key, then click Start.";
+                _relink = true;
+                status = "The read stopped: " + e.Message + "\nWhat was read is kept. Fix it, then click Start.";
                 Log("read failed: " + e.Message);
+            }
+            catch (Exception e)
+            {
+                // Nobody may be watching: never leave the screen hanging on something unforeseen.
+                _relink = true;
+                status = "The read stopped: " + e.Message + "\nWhat was read is kept. Save the log, then click Start to go on.";
+                Log("read failed, unforeseen: " + e);
             }
             finally { SetThreadExecutionState(ES_CONTINUOUS); }
             BeginInvoke(() =>
             {
                 _busy = false;
-                _sci!.Trace = oldTrace;
+                if (_sci != null) _sci.Trace = Log;
+                if (stats.Millivolts > 0) _lastVolts = stats.Millivolts / 1000.0;
                 _startStop.Text = "&Start";
                 _readStatus.Text = status;
+                _bar.Value = Math.Min(stats.Done, _bar.Maximum);
+                string? note = null;
                 if (img != null && !second) { _image = img; _startStop.Enabled = false; }
                 if (img != null && second)
                 {
@@ -516,12 +707,25 @@ public sealed class WizardForm : Form
                     _startStop.Enabled = false;
                     var (n, first) = ImageCheck.Diff(_image!, img);
                     _secondReadMatches = n == 0;
-                    ShowPage(4);
-                    ShowVerify(n == 0
+                    note = n == 0
                         ? "Second read: matches the first read byte for byte."
-                        : $"Second read: DIFFERS from the first in {n:N0} bytes (first at 0x{first[0]:X5}). Do not trust either file yet.");
+                        : $"Second read: DIFFERS from the first in {n:N0} bytes (first at 0x{first[0]:X5}). Do not trust either file yet.";
                 }
+                _result = new RunResult
+                {
+                    Outcome = note ?? (img != null ? "" : status.Split('\n')[0]),
+                    Part = _part, Volts = _lastVolts, Used = stats.MethodName, Done = stats.Done, StartedAt = stats.StartedAt,
+                    Retries = stats.Retries, Reconnects = stats.Reconnects, Misreads = stats.Misreads,
+                    Compared = stats.Compared, Differences = stats.Differences,
+                    Elapsed = DateTime.Now - _runStart, Reading = reading == null ? TimeSpan.Zero : DateTime.Now - reading.Value, Check = img == null ? null : ImageCheck.Of(img),
+                };
+                _result.Speeds.AddRange(_speeds);
+                Log("RESULT " + _result.Headline + "\r\n" + _result.Body());
+                SaveUnsavedLog();
+                _result.LogFile = Path.GetFileName(_logPath);
                 UpdateButtons();
+                if (img != null) { ShowPage(4); ShowVerify(note); }
+                ShowResult();
             });
         });
     }
@@ -712,6 +916,8 @@ public sealed class WizardForm : Form
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { e.Cancel = true; return; }
             _stop.Cancel();
         }
-        try { CloseCable(); } catch (Exception) { /* closing anyway */ }
+        // The driver takes one call at a time, so while a read is still winding down the cable is left for Windows to release.
+        if (!_busy) try { CloseCable(); } catch (Exception) { /* closing anyway */ }
+        SaveUnsavedLog();
     }
 }

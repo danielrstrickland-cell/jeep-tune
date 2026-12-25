@@ -29,6 +29,8 @@ sealed class ProgCable(byte[] flash, ProgProtocol p) : IPassThru
     public void ClearRx(uint c) => _rx.Clear();
     public uint ReadVbatt(uint d) => Millivolts;
     public string Version(uint d) => "prog-sim 1.0";
+    public uint? GetConfig(uint c, uint p) => null;
+    public void SetConfig(uint c, uint p, uint v) => throw new InvalidOperationException("no config");
 
     public void SetProgrammingVoltage(uint d, uint pin, uint mv)
     {

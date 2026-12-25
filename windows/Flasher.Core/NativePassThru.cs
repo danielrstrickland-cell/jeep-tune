@@ -158,6 +158,28 @@ public sealed class NativePassThru : IPassThru, IDisposable
 
     public void ClearRx(uint channelId) => Check("PassThruIoctl CLEAR_RX_BUFFER", _ioctl(channelId, J2534.CLEAR_RX_BUFFER, IntPtr.Zero, IntPtr.Zero));
 
+    // SCONFIG_LIST { count, pointer } followed by one SCONFIG { parameter, value }, all in _msg.
+    private uint Config(uint channelId, uint ioctl, uint parameter, ref uint value)
+    {
+        const int item = 32;
+        Marshal.WriteInt32(_msg, 0, 1);
+        Marshal.WriteIntPtr(_msg, IntPtr.Size, _msg + item);
+        Marshal.WriteInt32(_msg, item, (int)parameter);
+        Marshal.WriteInt32(_msg, item + 4, (int)value);
+        uint code = _ioctl(channelId, ioctl, _msg, IntPtr.Zero);
+        value = (uint)Marshal.ReadInt32(_msg, item + 4);
+        return code;
+    }
+
+    public uint? GetConfig(uint channelId, uint parameter)
+    {
+        uint value = 0;
+        return Config(channelId, J2534.GET_CONFIG, parameter, ref value) == J2534.STATUS_NOERROR ? value : null;
+    }
+
+    public void SetConfig(uint channelId, uint parameter, uint value) =>
+        Check($"PassThruIoctl SET_CONFIG 0x{parameter:X2}={value}", Config(channelId, J2534.SET_CONFIG, parameter, ref value));
+
     public uint ReadVbatt(uint deviceId)
     {
         Marshal.WriteInt32(_msg, 0, 0);

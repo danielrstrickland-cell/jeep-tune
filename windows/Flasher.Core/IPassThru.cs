@@ -15,6 +15,10 @@ public interface IPassThru
     /// <summary>Battery voltage on OBD pin 16, in millivolts.</summary>
     uint ReadVbatt(uint deviceId);
     string Version(uint deviceId);
+    /// <summary>One channel setting (J2534 GET_CONFIG), or null when the cable does not know it.</summary>
+    uint? GetConfig(uint channelId, uint parameter);
+    /// <summary>Changes one setting of the CABLE (J2534 SET_CONFIG), such as how long it waits for a reply to end. Nothing is sent to the Jeep.</summary>
+    void SetConfig(uint channelId, uint parameter, uint value);
 
     /// <summary>
     /// Asks the cable to put a programming voltage on one OBD pin (J2534 SET_PROGRAMMING_VOLTAGE), in millivolts.
@@ -40,9 +44,11 @@ public static class J2534
 {
     public const uint SCI_A_ENGINE = 0x07, SCI_B_ENGINE = 0x09;
     public const uint PASS_FILTER = 1;
-    public const uint READ_VBATT = 3, CLEAR_RX_BUFFER = 8;
+    public const uint GET_CONFIG = 1, SET_CONFIG = 2, READ_VBATT = 3, CLEAR_RX_BUFFER = 8;
+    // SCI timers of the cable, in ms (J2534-1 figure 30; standard defaults 20, 100, 50, 20, 100).
+    public const uint LOOPBACK = 0x03, T1_MAX = 0x1A, T2_MAX = 0x1B, T3_MAX = 0x24, T4_MAX = 0x1C, T5_MAX = 0x1D;
     public const uint RX_TX_MSG_TYPE = 1, RX_START_OF_MESSAGE = 2;
-    public const uint STATUS_NOERROR = 0, ERR_TIMEOUT = 0x09, ERR_INVALID_BAUDRATE = 0x19, ERR_BUFFER_EMPTY = 0x10;
+    public const uint STATUS_NOERROR = 0, ERR_NOT_CONNECTED = 0x08, ERR_TIMEOUT = 0x09, ERR_INVALID_BAUDRATE = 0x19, ERR_BUFFER_EMPTY = 0x10;
     public const int MSG_HEADER = 24, MSG_DATA = 4128, MSG_SIZE = MSG_HEADER + MSG_DATA;
 
     /// <summary>J2534 PassThruSetProgrammingVoltage: this value removes the voltage. (0xFFFFFFFE would short the pin to ground.)</summary>
