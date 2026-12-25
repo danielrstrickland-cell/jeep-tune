@@ -28,9 +28,16 @@ jobs:
       - name: Build the Windows 7 wizard (32-bit, .NET Framework 4.6)
         run: dotnet publish windows/Flasher.App -c Release -f net46 -o out-win7
 
+      - name: Build the bench voltage check (32-bit exe, Windows 10/11)
+        run: dotnet publish windows/Flasher.VppCheck -c Release -f net8.0-windows -o out-vpp
+
+      - name: Build the Windows 7 bench voltage check (32-bit, .NET Framework 4.6)
+        run: dotnet publish windows/Flasher.VppCheck -c Release -f net46 -o out-vpp-win7
+
       - name: Save a picture of every wizard page
         run: |
           Start-Process -FilePath out\JeepFlasher.exe -ArgumentList '--screenshots','shots' -Wait
+          Start-Process -FilePath out-vpp\VppCheck.exe -ArgumentList '--screenshots','shots' -Wait
           Get-ChildItem shots
 
       - uses: actions/upload-artifact@v4
@@ -46,6 +53,21 @@ jobs:
         with:
           name: JeepFlasher-Win7
           path: JeepFlasher-Win7.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VppCheck
+          path: out-vpp/VppCheck.exe
+          if-no-files-found: error
+
+      - name: Package the Windows 7 bench voltage check
+        run: Compress-Archive -Path out-vpp-win7\* -DestinationPath VppCheck-Win7.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VppCheck-Win7
+          path: VppCheck-Win7.zip
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4

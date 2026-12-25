@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Same targets as the wizard: net8.0 for Windows 10/11, net46 for the Windows 7 Dell. -->
+    <TargetFrameworks>net8.0-windows;net46</TargetFrameworks>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <RootNamespace>JeepFlasher.VppCheck</RootNamespace>
+    <AssemblyName>VppCheck</AssemblyName>
+    <!-- 32-bit on purpose: the Mongoose J2534 driver is a 32-bit DLL. -->
+    <PlatformTarget>x86</PlatformTarget>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <!-- net8.0: self-contained single 32-bit exe, strict warnings. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows'">
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>false</ApplicationVisualStyles>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Flasher.Core\Flasher.Core.csproj" />
+  </ItemGroup>
+
+  <!-- net46 (Win7): same polyfills the wizard uses for C#-12 syntax on the old framework. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net46'">
+    <PackageReference Include="System.Memory" Version="4.5.5" />
+    <PackageReference Include="System.ValueTuple" Version="4.5.0" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Compile Include="..\Polyfills.cs" Link="Polyfills.cs" />
+  </ItemGroup>
+</Project>
