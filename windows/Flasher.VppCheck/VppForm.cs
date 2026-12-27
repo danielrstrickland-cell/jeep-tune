@@ -62,7 +62,7 @@ public sealed class VppForm : Form
         var band = new Panel { Bounds = new Rectangle(0, 0, W, 54), BackColor = Color.FromArgb(128, 0, 0) };
         var bandText = new Label
         {
-            Text = "Bench voltage check \u2013 read this first",
+            Text = "Voltage check \u2013 read this first",
             ForeColor = Color.White,
             Font = new Font("Tahoma", 11f, FontStyle.Bold),
             AutoSize = false,
@@ -80,15 +80,16 @@ public sealed class VppForm : Form
                 + "flashing a computer needs. It asks the cable for a voltage on OBD pin 6 and shows the "
                 + "cable's own reading of that pin, so usually no meter is needed.\r\n\r\n"
                 + "It does NOT read or write any engine computer. It cannot \u2013 there is no such code in it.\r\n\r\n"
-                + "USE IT ON THE BENCH ONLY:\r\n"
-                + "   \u2022  The cable must NOT be plugged into the Jeep or any engine computer.\r\n"
-                + "   \u2022  Pin 6 can carry about 20 volts while a check runs. Keep meter probes off the\r\n"
+                + "USE IT WITH NO ENGINE COMPUTER CONNECTED:\r\n"
+                + "   \u2022  On the bench, OR in the Jeep with the engine computer unplugged.\r\n"
+                + "   \u2022  First make sure OBD pin 6 does NOT connect to pin 3.\r\n"
+                + "   \u2022  Pin 6 can carry about 20 volts while a check runs. Keep probes off the\r\n"
                 + "       other pins so nothing is bridged.\r\n"
                 + "   \u2022  The voltage turns itself off after " + AutoOffSeconds + " seconds, and when you close this window.",
         };
 
         _ack.Bounds = new Rectangle(24, 300, W - 48, 40);
-        _ack.Text = "I understand. Nothing is plugged into an engine computer or vehicle \u2013 this is a bench check.";
+        _ack.Text = "I understand. No engine computer is plugged into this cable, and OBD pin 6 does not reach pin 3.";
         _ack.AutoSize = false;
         _ack.CheckedChanged += (_, _) => _continue.Enabled = _ack.Checked;
 
