@@ -236,6 +236,7 @@ public sealed class VppForm : Form
         {
             _pt.SetProgrammingVoltage(_device, J2534.PROG_PIN_SCI_A, millivolts);
             _voltageOn = true;
+            _lastReadV = _loggedV = -1;
             _secondsLeft = AutoOffSeconds;
             _v12.Enabled = _v20.Enabled = false;
             _off.Enabled = true;
@@ -252,6 +253,8 @@ public sealed class VppForm : Form
     }
 
     private bool _readbackUnsupported;
+    private double _lastReadV = -1;     // most recent pin-6 reading this run; kept on screen after the voltage turns off
+    private double _loggedV = -1;       // last value written to the log, so it isn't logged every tick
 
     private void ShowReadback()
     {
@@ -265,10 +268,11 @@ public sealed class VppForm : Form
         try
         {
             double v = _pt.ReadProgVoltage(_device) / 1000.0;
+            _lastReadV = v;
             _readback.Text = $"Pin 6 now reads about {v:0.0} V (the cable's own reading).";
-            _readback.ForeColor = v >= 19.0 ? Color.FromArgb(0, 128, 0)
-                                : v >= 13.0 ? Color.FromArgb(180, 120, 0)
-                                : Color.FromArgb(160, 0, 0);
+            _readback.ForeColor = ReadColor(v);
+            // Write it to the log so the number survives after the voltage auto-turns-off.
+            if (_loggedV < 0 || Math.Abs(v - _loggedV) >= 0.2) { Log($"Pin 6 reading: {v:0.0} V."); _loggedV = v; }
         }
         catch (Exception e)
         {
@@ -300,10 +304,21 @@ public sealed class VppForm : Form
         }
         _voltageOn = false;
         _countdown.Text = "";
-        _readback.Text = "";
+        // Keep the last reading on screen (and in the log) so it doesn't vanish when the voltage turns off.
+        if (_lastReadV >= 0)
+        {
+            _readback.Text = $"Last reading: {_lastReadV:0.0} V on pin 6 (voltage now off).";
+            _readback.ForeColor = ReadColor(_lastReadV);
+            Log($"Voltage off. Last pin 6 reading: {_lastReadV:0.0} V.");
+            _lastReadV = -1;
+        }
+        else _readback.Text = "";
         _off.Enabled = false;
         if (_opened) _v12.Enabled = _v20.Enabled = true;
     }
+
+    private static Color ReadColor(double v) =>
+        v >= 19.0 ? Color.FromArgb(0, 128, 0) : v >= 13.0 ? Color.FromArgb(180, 120, 0) : Color.FromArgb(160, 0, 0);
 
     private void CloseCable()
     {
