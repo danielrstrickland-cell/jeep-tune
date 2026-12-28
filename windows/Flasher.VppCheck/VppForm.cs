@@ -297,11 +297,27 @@ public sealed class VppForm : Form
     private void AllOff()
     {
         _tick.Stop();
+        bool wasOn = _voltageOn;
         if (_pt != null && _voltageOn)
         {
-            try { _pt.SetProgrammingVoltage(_device, J2534.PROG_PIN_SCI_A, J2534.VOLTAGE_OFF); }
+            try
+            {
+                _pt.SetProgrammingVoltage(_device, J2534.PROG_PIN_SCI_A, J2534.VOLTAGE_OFF);
+                // Confirm pin 6 actually dropped (not just that the command was accepted).
+                if (!_readbackUnsupported)
+                    try
+                    {
+                        double off = _pt.ReadProgVoltage(_device) / 1000.0;
+                        Log(off > 5.0
+                            ? $"WARNING: pin 6 still reads {off:0.0} V after off \u2013 unplug the cable from USB."
+                            : $"Confirmed: pin 6 released ({off:0.0} V).");
+                    }
+                    catch { /* readback not supported; the off command still went */ }
+            }
             catch (Exception e) { Log("(trouble turning the voltage off: " + e.Message + ")"); }
         }
+        // A computer that was powered during a 20 V check can latch into bootstrap mode and won't run or read.
+        if (wasOn) Log("If an engine computer was connected, cycle its key (off, then on) before it will run or read.");
         _voltageOn = false;
         _countdown.Text = "";
         // Keep the last reading on screen (and in the log) so it doesn't vanish when the voltage turns off.
