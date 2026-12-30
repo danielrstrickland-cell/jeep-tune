@@ -519,6 +519,67 @@ try
 }
 finally { Directory.Delete(wdir, true); }
 
+// --- JtecKeys: the Level-3 math, against hand-computed values
+{
+    byte[] k = JtecKeys.Level3(new byte[] { 0x3A, 0x71 });
+    Check(k.Length == 2 && k[0] == 0xAF && k[1] == 0x7E, $"L3(3A71) = {SciChannel.Hex(k)} (want AF 7E)");
+    byte[] k1 = JtecKeys.Level1(new byte[] { 0x10, 0x00 });   // (0x1000<<2)+0x9018 = 0xD018
+    Check(k1[0] == 0xD0 && k1[1] == 0x18, $"L1(1000) = {SciChannel.Hex(k1)} (want D0 18)");
+}
+
+// --- Probe A: the flash-safe bootstrap + unlock probe
+ProbeTiming fast = new() { KeyOnWaitMs = 300, HelloMs = 300, StepMs = 100 };
+ProbeA MakeProbe(BootstrapSimCable cable, out SciChannel sci)
+{
+    sci = new SciChannel(cable) { NowMs = () => cable.Ms, Pause = ms => cable.Ms += ms };
+    return new ProbeA(sci, new ProgProtocol(), JtecKeys.Level3, fast);
+}
+{
+    // Happy path: bootstrap, handshake, seed, key accepted.
+    var cable = new BootstrapSimCable();
+    var probe = MakeProbe(cable, out _);
+    ProbeResult r = probe.Run(() => true, _ => { });
+    Check(r.BootstrapEntered, "probe: entered bootstrap");
+    Check(r.HandshakeOk, "probe: handshake ok");
+    Check(r.SeedOk && r.SeedRx.Length == 2, "probe: got a 2-byte seed");
+    Check(r.KeyAccepted, "probe: key accepted");
+    Check(r.KeyTx.Length == 2 && r.KeyTx[0] == 0xAF && r.KeyTx[1] == 0x7E, "probe: computed the right key");
+    Check(cable.KeySubmissions == 1, "probe: key submitted exactly once");
+    // Voltage was only ever the bootstrap entry level, never the 20 V flash level, and it ended off.
+    Check(cable.VoltageHistory.All(v => v == 0 || v == new ProgProtocol().BootstrapMillivolts), "probe: only ever bootstrap voltage, never flash voltage");
+    Check(cable.LastSetMv == J2534.VOLTAGE_OFF, "probe: last voltage command was OFF");
+    Check(r.FinalVoltageMv == 0, "probe: readback confirms voltage off at the end");
+    Check(r.VoltageOffConfirmedMv == 0, "probe: voltage dropped and confirmed before talking to the loader");
+}
+{
+    // Refused key: seed comes back but the PCM rejects our key. One attempt only, voltage still ends off.
+    var cable = new BootstrapSimCable { AcceptKey = false };
+    var probe = MakeProbe(cable, out _);
+    ProbeResult r = probe.Run(() => true, _ => { });
+    Check(r.SeedOk && !r.KeyAccepted, "probe: refused key reported as not accepted");
+    Check(cable.KeySubmissions == 1, "probe: refused key still submitted only once (no hammering -> no lockout)");
+    Check(cable.LastSetMv == J2534.VOLTAGE_OFF && r.FinalVoltageMv == 0, "probe: voltage off after a refused key");
+    Check(r.Summary().Contains("did not accept"), "probe: summary explains the refusal");
+}
+{
+    // No bootstrap entry (wrong entry conditions): voltage still dropped + confirmed, no further traffic.
+    var cable = new BootstrapSimCable { EnterBootstrap = false };
+    var probe = MakeProbe(cable, out _);
+    ProbeResult r = probe.Run(() => true, _ => { });
+    Check(!r.BootstrapEntered, "probe: no bootstrap entry detected");
+    Check(cable.KeySubmissions == 0, "probe: no key sent when bootstrap was never entered");
+    Check(cable.LastSetMv == J2534.VOLTAGE_OFF && r.FinalVoltageMv == 0, "probe: voltage off even when entry failed");
+}
+{
+    // Operator cancels (never confirms key-on): voltage goes on then off, nothing else.
+    var cable = new BootstrapSimCable();
+    var probe = MakeProbe(cable, out _);
+    ProbeResult r = probe.Run(() => false, _ => { });
+    Check(!r.BootstrapEntered && cable.KeySubmissions == 0, "probe: cancel does nothing past entry voltage");
+    Check(cable.LastSetMv == J2534.VOLTAGE_OFF, "probe: voltage dropped after cancel");
+    Check(r.Summary().Contains("Cancelled"), "probe: summary says cancelled");
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 

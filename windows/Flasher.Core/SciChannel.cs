@@ -111,6 +111,10 @@ public sealed class SciChannel : IDisposable
 
     public double BatteryVolts() => _pt.ReadVbatt(_device) / 1000.0;
 
+    /// <summary>The cable's own reading of the programming pin, in millivolts (0 when off). Used to confirm the
+    /// voltage really dropped after a probe; never used to decide it is safe to write.</summary>
+    public uint ReadProgVoltage() => _pt.ReadProgVoltage(_device);
+
     public void ClearRx() => _pt.ClearRx(_channel);
 
     /// <summary>OBD pin this channel's bootstrap/flash voltage goes on: 6 for SCI A, 12 for SCI B.</summary>
