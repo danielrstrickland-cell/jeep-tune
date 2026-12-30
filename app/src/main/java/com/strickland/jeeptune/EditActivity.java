@@ -37,6 +37,7 @@ import com.strickland.jeeptune.core.LiveCells;
 import com.strickland.jeeptune.core.ReadJob;
 import com.strickland.jeeptune.core.Risk;
 import com.strickland.jeeptune.core.TableGroups;
+import com.strickland.jeeptune.core.TrimScale;
 import com.strickland.jeeptune.core.Units;
 
 import java.io.ByteArrayOutputStream;
@@ -561,7 +562,7 @@ public final class EditActivity extends Activity implements EditGridView.Listene
         @Override public void onReceive(Context c, Intent i) {
             float rpm = i.getFloatExtra("rpm", Float.NaN), map = i.getFloatExtra("map_kpa", Float.NaN);
             if (Float.isNaN(rpm) || Float.isNaN(map)) return;
-            float stft = i.getFloatExtra("stft", Float.NaN), ltft = i.getFloatExtra("ltft", Float.NaN),
+            float stft = (float) TrimScale.reading(i.getFloatExtra("stft", Float.NaN)), ltft = (float) TrimScale.reading(i.getFloatExtra("ltft", Float.NaN)),
                     spark = i.getFloatExtra("spark", Float.NaN), knock = i.getFloatExtra("knock_v", Float.NaN);
             Work.live.add(rpm, map, stft, ltft, spark, knock);
             liveAt = SystemClock.elapsedRealtime();

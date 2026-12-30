@@ -19,6 +19,7 @@ public final class SimLog {
     public boolean[] sparkFresh = new boolean[0];   // spark was read on this row, not carried forward
     public boolean[] trimFresh = new boolean[0];    // short-term trim was read on this row, not carried forward
     public final boolean[] has = new boolean[COLS.length];
+    public boolean oldTrims;                        // the log had fuel trims on Jeep Dash's old scale; v has them put right (see TrimScale)
 
     public int count() { return t.length; }
     public double get(int col, int i) { return v[col][i]; }
@@ -64,6 +65,7 @@ public final class SimLog {
             boolean sf = false, tf = false, own = true;
             for (int c = 0; c < COLS.length; c++) {
                 double x = idx[c] >= 0 ? cell(f, idx[c]) : Double.NaN;
+                if ((c == STFT || c == LTFT) && TrimScale.old(x)) { x = TrimScale.reading(x); out.oldTrims = true; }
                 if (!Double.isNaN(x)) {
                     last[c] = x;
                     lastT[c] = tm;

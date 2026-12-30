@@ -150,6 +150,8 @@ On the **Simulate** screen, **Fuel helper** reads a Jeep Dash drive log (the las
 suggests Fuel A changes cell by cell from the computer's own trims. Nothing is estimated: the number is the log's
 short-term plus long-term trim (positive = the computer was adding fuel, so the cell was too lean and gets that percent more).
 
+- **Older logs:** Jeep Dash up to dash-403 wrote the 5.9's trims about 25 % too small. Jeep Tune spots those by the numbers themselves and puts
+  them right as it reads them (here, in Simulate and in the live feed); newer logs are used as they are, and the files never change.
 - **Used:** closed-loop samples only. **Left out:** open loop (MAP 85 kPa or more, or wide throttle), fuel cut, engine under 160 F,
   short-term trim frozen at one value for 8 s or more, throttle/MAP/rpm moving fast, and rows where the trim was only carried forward.
   The top of the screen says how many seconds went where.

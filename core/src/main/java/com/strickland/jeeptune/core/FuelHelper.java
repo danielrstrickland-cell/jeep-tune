@@ -165,6 +165,7 @@ public final class FuelHelper {
             x.selected = x.conf != Confidence.LOW && !x.mech && x.level != Risk.Level.DANGER;
             o.cells.add(x);
         }
+        if (log.oldTrims) o.warnings.add(new Warning(Risk.Level.NOTE, "This log is from an older Jeep Dash that showed fuel trims about 25% too small. They were put right here; the file is unchanged. Suggestions made from it before this version were too small too."));
         Collections.sort(o.cells, (a, b) -> Double.compare(Math.abs(b.suggestPct) * b.seconds, Math.abs(a.suggestPct) * a.seconds));
         warnings(o, mech);
         return o;
