@@ -57,17 +57,17 @@ panels with no blur or animation, so they cost the tablet nothing once drawn.
 
 ## Help: Pops wizard
 
-**Pops** (top right) sets how strong the exhaust burble is when you slow down with your foot off the gas. It works only
-on the 2001 Ram computer file (56040273) and makes a new file. Nothing is sent to the Jeep.
+**Pops** (top right) sets the exhaust burble when you coast with your foot off the gas above 20 mph. It works only on
+the 2001 Ram computer file (56040273); start from `ram_59base_v3.bin`. It makes a new file. Nothing is sent to the Jeep.
 
-1. **Strength:** open the Ram file, then slide from Normal to Max. Normal is the stock decel fuel cut. The levels in
-   between are small steps, and Light may sound like Normal. For a soft burble, start low and go up by ear.
-2. **Check:** shows the one value that changes and what to watch on the first drive.
-3. **Save:** writes a copy to Downloads/JeepTune/ with the checksum fixed.
+1. **Pops:** Off, Light, Medium, Strong or Max. This is how much of a coast can pop (up to 1600, 2016, 2560 or 3200
+   rpm), not how loud. There is no loudness control.
+2. **How long:** Short, Medium or Long, about 1, 2 or 3 seconds (estimated). It only limits pops above about 1700 rpm.
+3. **Check:** what will change.
+4. **Save:** writes a copy to Downloads/JeepTune/ with the checksum fixed.
 
-There is no "how often" control: the settings that would do it are not understood well enough. Throttle-on upshifts
-should not pop; lifting off, including a shift while coasting, should. That comes from reading the computer's code and
-has not been driven yet.
+It works by dropping coasting spark to 16 degrees with fuel on. Throttle-on shifts should not pop; lifting off above
+20 mph should, including a shift while coasting. Checked in an emulator, not yet heard on the engine.
 
 ## Tables (calibration viewer)
 

@@ -22,16 +22,16 @@ import java.nio.file.Files;
 import java.util.Locale;
 
 /**
- * Pops wizard: three steps on the left (Strength, Check, Save), the current step in the middle, what changes and what
+ * Pops wizard: four steps on the left (Pops, How long, Check, Save), the current step in the middle, what changes and what
  * to watch on the right. It edits a copy of a Ram computer file. Nothing is sent to the engine computer.
  */
 public final class PopsActivity extends Activity {
     private static final int REQ_BIN = 1;
-    private static final String[] STEPS = {"Strength", "Check", "Save"};
-    private static final String[] STEP_SUB = {"how strong", "what changes", "new file"};
+    private static final String[] STEPS = {"Pops", "How long", "Check", "Save"};
+    private static final String[] STEP_SUB = {"how much", "each time", "what changes", "new file"};
 
     private byte[] base;
-    private int step, level, uiVersion;
+    private int step, level, length = 2, uiVersion;
     private String saved = "";
     private Shell shell;
     private LinearLayout rail, middle, side;
@@ -46,10 +46,12 @@ public final class PopsActivity extends Activity {
                 if (PopsTune.problem(d) == null) base = d;
             }
         } catch (IOException ignored) { }
-        level = base == null ? 0 : Math.max(0, PopsTune.level(base));
+        level = base == null ? 0 : PopsTune.level(base);
+        length = base == null ? 2 : PopsTune.length(base);
         if (b != null) {
             step = b.getInt("step");
             level = b.getInt("level", level);
+            length = b.getInt("length", length);
         }
         build();
     }
@@ -59,6 +61,7 @@ public final class PopsActivity extends Activity {
         super.onSaveInstanceState(b);
         b.putInt("step", step);
         b.putInt("level", level);
+        b.putInt("length", length);
     }
 
     @Override
@@ -150,8 +153,9 @@ public final class PopsActivity extends Activity {
 
         middle.removeAllViews();
         line(middle, STEPS[step], 24, Ui.TEXT, 0).setTypeface(Ui.MEDIUM);
-        if (step == 0) strength();
-        else if (step == 1) check();
+        if (step == 0) amount();
+        else if (step == 1) howLong();
+        else if (step == 2) check();
         else save();
 
         middle.addView(new android.view.View(this), new LinearLayout.LayoutParams(1, 0, 1));
@@ -165,11 +169,11 @@ public final class PopsActivity extends Activity {
             nav.addView(back);
         }
         nav.addView(new android.view.View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        Button next = Ui.button(this, step == 2 ? "Save file" : "Next");
+        Button next = Ui.button(this, step == 3 ? "Save file" : "Next");
         Ui.primary(next);
         Ui.enable(next, base != null);
         next.setOnClickListener(v -> {
-            if (step < 2) {
+            if (step < 3) {
                 step++;
                 show();
             } else write();
@@ -180,8 +184,8 @@ public final class PopsActivity extends Activity {
         shell.file(base == null ? "no file open" : getPreferences(MODE_PRIVATE).getString("name", "Ram file"));
     }
 
-    private void strength() {
-        line(middle, "How much fuel stays on when you lift off.", 13, Ui.DIM, 4);
+    private void amount() {
+        line(middle, "How much of a coast can pop, foot off the gas above 20 mph.", 13, Ui.DIM, 4);
         Button open = Ui.button(this, base == null ? "Open the Ram file" : "Open a different file");
         if (base == null) Ui.primary(open);
         open.setOnClickListener(v -> {
@@ -191,18 +195,35 @@ public final class PopsActivity extends Activity {
             startActivityForResult(i, REQ_BIN);
         });
         if (base == null) {
-            middle.addView(open, lp(-2, -2, 0, 24));
+            line(middle, "Start from ram_59base_v3.bin.", 13, Ui.AXIS, 16);
+            middle.addView(open, lp(-2, -2, 0, 16));
             return;
         }
-        final TextView name = line(middle, PopsTune.NAMES[level], 28, Ui.ACC_TX, 24);
+        slider(PopsTune.NAMES, level, v -> level = v, "Off: no pops", "Max: up to 3200 rpm");
+        line(middle, "Higher means more of the coast pops. It does not make them louder.", 13, Ui.AXIS, 16);
+        middle.addView(open, lp(-2, -2, 0, 16));
+    }
+
+    private void howLong() {
+        line(middle, "How long one coast keeps popping.", 13, Ui.DIM, 4);
+        if (level == 0) {
+            line(middle, "Pops are off, so there is nothing to set here.", 14, Ui.AXIS, 24);
+            return;
+        }
+        slider(PopsTune.LENGTHS, length, v -> length = v, "Short: about 1 s", "Long: about 3 s");
+        line(middle, "The times are estimates. This only limits pops above about 1700 rpm.", 13, Ui.AXIS, 16);
+    }
+
+    private void slider(String[] names, int at, java.util.function.IntConsumer set, String low, String high) {
+        final TextView name = line(middle, names[at], 28, Ui.ACC_TX, 24);
         SeekBar bar = new SeekBar(this);
-        bar.setMax(PopsTune.NAMES.length - 1);
-        bar.setProgress(level);
+        bar.setMax(names.length - 1);
+        bar.setProgress(at);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
-                level = v;
+                set.accept(v);
                 saved = "";
-                name.setText(PopsTune.NAMES[v]);
+                name.setText(names[v]);
                 side();
             }
             @Override public void onStartTrackingTouch(SeekBar s) { }
@@ -210,21 +231,20 @@ public final class PopsActivity extends Activity {
         });
         middle.addView(bar, lp(-1, dp(48), 0, 8));
         LinearLayout ends = new LinearLayout(this);
-        ends.addView(Ui.text(this, "Normal: stock, no pops", 12, Ui.DIM), new LinearLayout.LayoutParams(0, -2, 1));
-        ends.addView(Ui.text(this, "Max: most this setting can add", 12, Ui.DIM));
+        ends.addView(Ui.text(this, low, 12, Ui.DIM), new LinearLayout.LayoutParams(0, -2, 1));
+        ends.addView(Ui.text(this, high, 12, Ui.DIM));
         middle.addView(ends);
-        if (PopsTune.level(base) < 0) line(middle, "This file has its own value, not one of these levels.", 12, Ui.WARN_TX, 12);
-        line(middle, "Start low for a soft burble and go up by ear. Light may sound like Normal.", 13, Ui.AXIS, 16);
-        middle.addView(open, lp(-2, -2, 0, 16));
     }
 
     private void check() {
-        line(middle, "Strength: " + PopsTune.NAMES[level], 16, Ui.TEXT, 16);
-        line(middle, String.format(Locale.US, "Decel fuel pull: %d in your file, %d in the new one. Smaller means more fuel.",
-                PopsTune.pull(base), PopsTune.pullFor(level)), 13, Ui.AXIS, 8);
-        line(middle, "Only that value and the checksum change.", 13, Ui.AXIS, 8);
-        if (level > 0) line(middle, "Adds fuel on decel, so it cannot run lean. Pops put extra heat and shock into the muffler.",
-                13, Ui.WARN_TX, 16);
+        line(middle, summary(), 16, Ui.TEXT, 16);
+        if (level == 0) {
+            line(middle, "Coasting spark and fuel cut go back to the no-pops settings.", 13, Ui.AXIS, 8);
+        } else {
+            line(middle, "Coasting spark drops to 16 degrees (from about 40) below " + PopsTune.ceilingRpm(level)
+                    + " rpm, with fuel on. The coasting fuel cut moves higher to allow it.", 13, Ui.AXIS, 8);
+            line(middle, "Pops put extra heat and shock into the exhaust and muffler.", 13, Ui.WARN_TX, 16);
+        }
     }
 
     private void save() {
@@ -233,25 +253,30 @@ public final class PopsActivity extends Activity {
         if (!saved.isEmpty()) line(middle, saved, 14, Ui.GREEN, 16);
     }
 
+    private String summary() {
+        return level == 0 ? "Pops: Off" : "Pops: " + PopsTune.NAMES[level] + ", " + PopsTune.LENGTHS[length].toLowerCase(Locale.US);
+    }
+
     private void side() {
         side.removeAllViews();
         line(side, "What this changes", 15, Ui.TEXT, 0).setTypeface(Ui.MEDIUM);
-        line(side, "Decel fuel: " + (base == null ? "open a file first" : level == 0 ? "stock cut" : PopsTune.NAMES[level]), 13, Ui.AXIS, 8);
+        line(side, base == null ? "Open a file first" : summary(), 13, Ui.AXIS, 8);
+        line(side, "Coasting spark and fuel cut", 13, Ui.AXIS, 4);
         line(side, "Checksum: fixed on save", 13, Ui.AXIS, 4);
-        line(side, "Everything else: same as your file", 13, Ui.AXIS, 4);
         line(side, "Watch on first drive", 15, Ui.TEXT, 20).setTypeface(Ui.MEDIUM);
         line(side, "Pops when you lift off\nAny pop on a throttle-on shift\nLoud bangs or new muffler noise\n"
-                + "Stall or hanging idle at a stop\nLog the drive in Jeep Dash", 13, Ui.AXIS, 8);
-        line(side, "Read from the computer's code, not yet driven.", 12, Ui.DIM, 16);
+                + "Stall or hanging idle at a stop\nFuel trims\nLog the drive in Jeep Dash", 13, Ui.AXIS, 8);
+        line(side, "Checked in an emulator, not yet heard on the engine.", 12, Ui.DIM, 16);
     }
 
     private String fileName() {
-        return "ram-pops-" + PopsTune.NAMES[level].toLowerCase(Locale.US) + ".bin";
+        return level == 0 ? "ram-pops-off.bin"
+                : ("ram-pops-" + PopsTune.NAMES[level] + "-" + PopsTune.LENGTHS[length] + ".bin").toLowerCase(Locale.US);
     }
 
     private void write() {
         try {
-            saved = Saver.saveBytes(this, PopsTune.apply(base, level), fileName());
+            saved = Saver.saveBytes(this, PopsTune.apply(base, level, length), fileName());
         } catch (IOException | RuntimeException e) {
             saved = "";
             Toast.makeText(this, "Could not save: " + e.getMessage(), Toast.LENGTH_LONG).show();
@@ -278,7 +303,8 @@ public final class PopsActivity extends Activity {
             }
             Files.write(baseFile().toPath(), d);
             base = d;
-            level = Math.max(0, PopsTune.level(d));
+            level = PopsTune.level(d);
+            length = PopsTune.length(d);
             saved = "";
             String p = uri.getLastPathSegment();
             getPreferences(MODE_PRIVATE).edit().putString("name", p == null ? "Ram file" : p.substring(p.lastIndexOf('/') + 1)).apply();
