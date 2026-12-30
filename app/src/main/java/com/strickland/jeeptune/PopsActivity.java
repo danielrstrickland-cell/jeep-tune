@@ -199,7 +199,7 @@ public final class PopsActivity extends Activity {
             middle.addView(open, lp(-2, -2, 0, 16));
             return;
         }
-        slider(PopsTune.NAMES, level, v -> level = v, "Off: stock 40\u00B0", "15\u00B0: latest offered");
+        slider(PopsTune.NAMES, level, v -> level = v, "Off: stock 40\u00B0", "10\u00B0: latest, reach it one step at a time");
         line(middle, "Start at 30\u00B0. Go one step only after driving and logging it. Louder is expected, not proven.", 13, Ui.AXIS, 16);
         middle.addView(open, lp(-2, -2, 0, 16));
     }
@@ -242,7 +242,7 @@ public final class PopsActivity extends Activity {
             line(middle, "Spark goes back to stock in those cells.", 13, Ui.AXIS, 8);
         } else {
             line(middle, "Spark at light load near 2800 rpm becomes " + PopsTune.degrees(level) + " degrees instead of 40. "
-                    + "It fades to stock by about 2400 and 3200 rpm, and also applies with the pedal barely open there.",
+                    + "It fades to stock by about 2400 and 3300 rpm, and also applies with the pedal barely open there.",
                     13, Ui.AXIS, 8);
             line(middle, "Later spark means a hotter exhaust, and the muffler welds take the shock.", 13, Ui.WARN_TX, 16);
         }

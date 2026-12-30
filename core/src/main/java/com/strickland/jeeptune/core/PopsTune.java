@@ -16,8 +16,8 @@ public final class PopsTune {
     static final int CELL = 0x3240, CELL_COPY = 0x32DC, HOW_LONG = 0x46A4;
     static final int SUM_END = 0x38400, SPARE = 0x383FF, TARGET = 0x1003;
 
-    public static final String[] NAMES = {"Off", "30\u00B0", "25\u00B0", "20\u00B0", "15\u00B0"};
-    private static final int[] DEGREES = {40, 30, 25, 20, 15};
+    public static final String[] NAMES = {"Off", "30\u00B0", "25\u00B0", "20\u00B0", "15\u00B0", "10\u00B0"};
+    private static final int[] DEGREES = {40, 30, 25, 20, 15, 10};
     public static final String[] LENGTHS = {"Short", "Medium", "Long"};
     private static final int[] TICKS = {80, 160, 255};
 
@@ -46,7 +46,7 @@ public final class PopsTune {
         return null;
     }
 
-    /** 0 to 4 when the four spark cells and the guard agree, else -1. */
+    /** 0 to 5 when the four spark cells and the guard agree, else -1. */
     public static int level(byte[] img) {
         for (int level = 0; level < DEGREES.length; level++) {
             int v = DEGREES[level] * 2;

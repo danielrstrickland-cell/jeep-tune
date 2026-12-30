@@ -60,8 +60,8 @@ panels with no blur or animation, so they cost the tablet nothing once drawn.
 **Pops** (top right) sets an exhaust burble when you lift off around 2500 to 3000 rpm. It works only on the 2001 Ram
 computer file (56040273) and starts from `ram_59base_v4.bin`. It makes a new file. Nothing is sent to the Jeep.
 
-1. **Pops:** Off, 30, 25, 20 or 15 degrees. This is the spark at light load near 2800 rpm (stock 40). Start at 30 and
-   go one step at a time, logging each drive. It fades to stock by about 2400 and 3200 rpm, and also applies with the
+1. **Pops:** Off, 30, 25, 20, 15 or 10 degrees. This is the spark at light load near 2800 rpm (stock 40). Start at 30 and
+   go one step at a time, logging each drive. It fades to stock by about 2400 and 3300 rpm, and also applies with the
    pedal barely open there.
 2. **How long:** Short, Medium or Long, about 1, 2 or 3 seconds of fuel after you lift off.
 3. **Check:** what will change.
