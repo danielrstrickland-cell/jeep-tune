@@ -71,6 +71,16 @@ final class Saver {
         return shareIntent(job, "Export verified copy", "flash.bin", "flash.sha256");
     }
 
+    /** Writes one file made in the app into Downloads/JeepTune/ and returns the name it got. */
+    static String saveBytes(Context c, byte[] data, String name) throws IOException {
+        if (Build.VERSION.SDK_INT < 29) throw new IOException("Saving to Downloads needs Android 10 or newer");
+        File tmp = new File(c.getCacheDir(), name);
+        Files.write(tmp.toPath(), data);
+        copy(c, tmp, name, "application/octet-stream");
+        tmp.delete();
+        return "Saved to Downloads/JeepTune/" + name;
+    }
+
     private static void copy(Context c, File src, String name, String mime) throws IOException {
         if (!src.exists()) {
             if (name.endsWith("-log.txt")) return;

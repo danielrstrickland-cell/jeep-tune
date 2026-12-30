@@ -55,6 +55,20 @@ The line under "Jeep Tune" is the file the screen is working on. A table marked 
 **Theme** (top right) picks the look: Midnight, Galaxy, Forest or Daytime. It also sets the table colours. The screens are flat glass
 panels with no blur or animation, so they cost the tablet nothing once drawn.
 
+## Help: Pops wizard
+
+**Pops** (top right) sets how strong the exhaust burble is when you slow down with your foot off the gas. It works only
+on the 2001 Ram computer file (56040273) and makes a new file. Nothing is sent to the Jeep.
+
+1. **Strength:** open the Ram file, then slide from Normal to Max. Normal is the stock decel fuel cut. The levels in
+   between are small steps, and Light may sound like Normal. For a soft burble, start low and go up by ear.
+2. **Check:** shows the one value that changes and what to watch on the first drive.
+3. **Save:** writes a copy to Downloads/JeepTune/ with the checksum fixed.
+
+There is no "how often" control: the settings that would do it are not understood well enough. Throttle-on upshifts
+should not pop; lifting off, including a shift while coasting, should. That comes from reading the computer's code and
+has not been driven yet.
+
 ## Tables (calibration viewer)
 
 The **Tables** step, with the switch on **View**, is a **read-only** viewer for calibration tables in a `.bin` you already have

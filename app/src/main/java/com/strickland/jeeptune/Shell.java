@@ -95,6 +95,13 @@ final class Shell {
         stl.leftMargin = Ui.dp(a, 12);
         view.addView(steps, stl);
 
+        Button pops = Ui.button(a, "Pops");
+        if (a instanceof PopsActivity) Ui.style(pops, true);
+        pops.setOnClickListener(v -> open(a, PopsActivity.class, false));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
+        pl.leftMargin = Ui.dp(a, 12);
+        view.addView(pops, pl);
+
         Button theme = Ui.button(a, "Theme");
         theme.setOnClickListener(v -> pickTheme());
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-2, -2);
