@@ -195,7 +195,7 @@ public final class PopsActivity extends Activity {
             startActivityForResult(i, REQ_BIN);
         });
         if (base == null) {
-            line(middle, "Start from ram_59base_v5.bin.", 13, Ui.AXIS, 16);
+            line(middle, "Start from ram_59base_v6.bin.", 13, Ui.AXIS, 16);
             middle.addView(open, lp(-2, -2, 0, 16));
             return;
         }
