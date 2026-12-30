@@ -26,6 +26,7 @@ public sealed class ProbeB(SciChannel sci, ProgProtocol p, Func<byte[], byte[]> 
 
     // ProbeB-local safety constants (ProbeTiming lives in ProbeA.cs, which stays untouched).
     private const int SettleMs = 150;                 // let the programming line discharge before we trust a readback
+    private const int DrainMs = 50;                   // quiet time that ends the leftover-byte drain
     private const uint VppOffCeilingMv = 1000;        // readback must be below this before we upload/run the loader
     private const uint BootstrapCeilingMv = 12500;    // never command more than this on the programming line (F7)
 
@@ -141,6 +142,11 @@ public sealed class ProbeB(SciChannel sci, ProgProtocol p, Func<byte[], byte[]> 
 
         byte[] pong = sci.Transact(new[] { p.BootstrapPing }, 1, _t.StepMs);
         if (!(pong.Length >= 1 && pong[0] == p.BootstrapPong)) { r.Note = "Handshake did not answer."; return false; }
+
+        // Drain anything left over from the handshake, so a stray byte can't shift the seed and send a wrong key.
+        byte[] stray = sci.Transact(Array.Empty<byte>(), 0, DrainMs, quietMs: DrainMs);
+        if (stray.Length > 0) log($"Ignored leftover bytes after the handshake: {Show(stray)}");
+        sci.ClearRx();
 
         byte[] seed = sci.Transact(new[] { p.SeedRequest }, p.SeedLength, _t.StepMs);
         log($"Security seed: {Show(seed)}");

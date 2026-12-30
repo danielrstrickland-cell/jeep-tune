@@ -64,9 +64,12 @@ public static class WriteGate
         "49424e0c", "e8ff4de9", "517b14f2", "d5f44087", // v1/v2 (also covered by full SHA above)
         "8f928bef",                                      // v3 base  (file not present; prefix per spec, v4 pending)
         "1718efcd",                                      // v3 pops  (file not present; prefix per spec, v4 pending)
+        "54516cc2", "725edbd6",                          // v4 base / pops
+        "34399b44", "e94f4b12",                          // v5 base / pops
+        "7ecd4575", "2e224872",                          // v6 base / pops
     };
 
-    /// <summary>True if this image is a known-superseded Ram tune (full SHA match, or a known prefix for v3/v4-pending).</summary>
+    /// <summary>True if this image is a known-superseded Ram tune (full SHA match, or a known prefix for v3 to v6).</summary>
     public static bool IsSupersededTune(string sha256)
     {
         foreach (string full in SupersededFullSha)
@@ -85,7 +88,7 @@ public static class WriteGate
 
         // Superseded Ram tune: refuse by SHA, whatever else is true.
         if (c.SizeOk && IsSupersededTune(c.Sha256))
-            no.Add($"This image is a superseded Ram tune (SHA {c.Sha256[..8]}…) and must not be flashed. Use the current v4 tune.");
+            no.Add($"This image is a superseded Ram tune (SHA {c.Sha256[..8]}…) and must not be flashed. Use the current tune.");
 
         if (r.Recovery is WriteSession sess)
         {

@@ -140,6 +140,8 @@ public static class WriteRecoveryTests
                 check(WriteGate.IsSupersededTune("d5f440879725e8caa1a5582cb691489e86142e0e95ccb7dc7826ecbd54a4e514"), "blocklist: v2 pops full SHA blocked");
                 check(WriteGate.IsSupersededTune("8f928bef0000000000000000000000000000000000000000000000000000beef"), "blocklist: v3 base prefix blocked (v4 pending)");
                 check(WriteGate.IsSupersededTune("1718efcd0000000000000000000000000000000000000000000000000000beef"), "blocklist: v3 pops prefix blocked (v4 pending)");
+                foreach (string pre in new[] { "54516cc2", "725edbd6", "34399b44", "e94f4b12", "7ecd4575", "2e224872" })
+                    check(WriteGate.IsSupersededTune(pre + new string('0', 56)), $"blocklist: {pre} prefix blocked");
                 check(!WriteGate.IsSupersededTune(ImageCheck.StockSha256), "blocklist: the stock image is NOT blocked");
                 check(!WriteGate.IsSupersededTune(Compat8(good)), "blocklist: a current image is NOT blocked");
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
@@ -27,7 +28,7 @@ public sealed class ProbeForm : Form
         "Read matches backup",
     };
 
-    private enum Mark { Pending, Pass, Fail, Skipped }
+    private enum Mark { Pending, Pass, Fail, Skipped, Unverified }
 
     private static readonly Color Good = Color.FromArgb(0, 128, 0);
     private static readonly Color Bad = Color.FromArgb(170, 0, 0);
@@ -43,6 +44,7 @@ public sealed class ProbeForm : Form
     private readonly Label _status = new(), _backupLabel = new();
     private readonly Button _run = new(), _keyOnBtn = new(), _stop = new();
     private readonly Label _prompt = new(), _summary = new(), _numbers = new(), _saved = new();
+    private readonly Font _bigBadge = new("Tahoma", 13f, FontStyle.Bold), _smallBadge = new("Tahoma", 10f, FontStyle.Bold);
     private readonly Label[] _badges = new Label[RowTitles.Length];
     private readonly Label[] _details = new Label[RowTitles.Length];
     private readonly Mark[] _marks = new Mark[RowTitles.Length];
@@ -63,7 +65,9 @@ public sealed class ProbeForm : Form
     private volatile bool _keyOn;
     private volatile bool _cancel;
     private volatile bool _running;
-    private bool _closeWhenDone;
+    private Stopwatch? _closing;                 // started by the first close asked for during a test
+    private Thread? _worker;
+    private const int CloseWaitMs = 5000;
 
     public ProbeForm()
     {
@@ -186,7 +190,6 @@ public sealed class ProbeForm : Form
             _badges[i] = new Label
             {
                 Bounds = new Rectangle(24, y, 120, 40),
-                Font = new Font("Tahoma", 13f, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter,
                 BorderStyle = BorderStyle.FixedSingle,
             };
@@ -232,9 +235,10 @@ public sealed class ProbeForm : Form
     {
         _marks[row] = mark;
         Label badge = _badges[row];
-        badge.Text = mark switch { Mark.Pass => "PASS", Mark.Fail => "FAIL", Mark.Skipped => "SKIPPED", _ => "\u2014" };
-        badge.BackColor = mark switch { Mark.Pass => Good, Mark.Fail => Bad, Mark.Skipped => Color.Gainsboro, _ => Color.White };
-        badge.ForeColor = mark is Mark.Pass or Mark.Fail ? Color.White : Color.DimGray;
+        badge.Text = mark switch { Mark.Pass => "PASS", Mark.Fail => "FAIL", Mark.Skipped => "SKIPPED", Mark.Unverified => "UNVERIFIED", _ => "\u2014" };
+        badge.BackColor = mark switch { Mark.Pass => Good, Mark.Fail => Bad, Mark.Unverified => Amber, Mark.Skipped => Color.Gainsboro, _ => Color.White };
+        badge.ForeColor = mark is Mark.Pass or Mark.Fail or Mark.Unverified ? Color.White : Color.DimGray;
+        badge.Font = mark == Mark.Unverified ? _smallBadge : _bigBadge;
         _details[row].Text = detail;
     }
 
@@ -341,7 +345,8 @@ public sealed class ProbeForm : Form
 
         byte[] backup = _backup ?? Array.Empty<byte>();
         int[] offsets = _runHadBackup ? _offsets : Array.Empty<int>();
-        new Thread(() => RunTest(d, backup, offsets)) { IsBackground = true }.Start();
+        _worker = new Thread(() => RunTest(d, backup, offsets)) { IsBackground = true };
+        _worker.Start();
     }
 
     private void SetBusy(bool busy)
@@ -410,7 +415,11 @@ public sealed class ProbeForm : Form
         else if (line.StartsWith("Programming voltage confirmed off", StringComparison.Ordinal)) SetRow(RowVoltage, Mark.Pass, line);
         else if (line.StartsWith("Loader bytes sent", StringComparison.Ordinal)) SetRow(RowUpload, Mark.Pass, "echoed back byte-for-byte");
         else if (line.StartsWith("Run loader", StringComparison.Ordinal))
-            SetRow(RowRun, line.Contains("(running)") ? Mark.Pass : Mark.Fail, line);
+        {
+            // The 22 byte alone could come from the computer's own boot code. Only a matching read turns this green.
+            if (line.Contains("(running)")) SetRow(RowRun, Mark.Unverified, "a 22 reply came back; not proof our loader ran");
+            else SetRow(RowRun, Mark.Fail, line);
+        }
         else if (line.StartsWith("Sample 0x", StringComparison.Ordinal))
         {
             _lastSample = line;
@@ -432,7 +441,10 @@ public sealed class ProbeForm : Form
         if (r != null && _runHadBackup && r.LoaderRan)
         {
             if (r.SampleReadOk)
+            {
+                SetRow(RowRun, Mark.Pass, "confirmed: it read back bytes that match the backup");
                 SetRow(RowRead, Mark.Pass, $"{_samplesOk} of {_offsets.Length} sample bytes match the backup");
+            }
             else
                 SetRow(RowRead, Mark.Fail, $"at 0x{r.FirstMismatchOffset:X5}: got 0x{r.GotByte:X2}, backup has 0x{r.WantByte:X2}"
                     + (r.GotByte == 0xFF ? "  (FF can also mean no answer)" : ""));
@@ -454,7 +466,7 @@ public sealed class ProbeForm : Form
         if (error.Length > 0 || r == null) { summary = "Test stopped: " + error; color = stopped ? Amber : Bad; }
         else if (r.LoaderRan && !_runHadBackup)
         {
-            summary = "Unlocked, loader uploaded and running. Read check skipped (no backup picked).";
+            summary = "Unlocked. The loader upload/run could not be confirmed without a backup (read check skipped).";
             color = Amber;
         }
         else
@@ -489,7 +501,7 @@ public sealed class ProbeForm : Form
         SetBusy(false);
         SaveReport(volts);
 
-        if (_closeWhenDone) Close();
+        if (_closing != null) Close();
     }
 
     private void SaveReport(string volts)
@@ -520,8 +532,7 @@ public sealed class ProbeForm : Form
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, name);
                 report.Save(path);
-                bool namesPc = path.IndexOf(Environment.MachineName, StringComparison.OrdinalIgnoreCase) >= 0;
-                _saved.Text = "Report saved: " + (namesPc ? name + (dir == beside ? " (next to the program)" : " (in Documents\\JeepFlasher)") : path);
+                _saved.Text = "Report saved: " + Path.GetFileName(path);   // never the folder: it can hold the user's name
                 return;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* try the next folder */ }
@@ -546,13 +557,25 @@ public sealed class ProbeForm : Form
         _prompt.Text = "Stopping\u2026 if this does not finish within a few seconds, unplug the cable.";
     }
 
-    // Closing mid-test waits for the voltage to be dropped. A second close goes through, in case the driver is stuck.
+    // Closing mid-test must not end the program before the worker has dropped the voltage. Every close is held back
+    // while the test is still running, for up to 5 seconds (after that the driver is stuck and the window may go).
     private void OnClosingWhileBusy(object? sender, FormClosingEventArgs e)
     {
-        if (!_running || _closeWhenDone) return;
-        e.Cancel = true;
-        _closeWhenDone = true;
+        if (!_running) return;
         RequestStop();
+        if (e.CloseReason != CloseReason.UserClosing)
+        {
+            _worker?.Join(CloseWaitMs);   // Windows is shutting down or similar: wait right here
+            return;
+        }
+        if (_closing == null)
+        {
+            _closing = Stopwatch.StartNew();
+            var limit = new System.Windows.Forms.Timer { Interval = CloseWaitMs + 100 };
+            limit.Tick += (_, _) => { limit.Dispose(); Close(); };
+            limit.Start();
+        }
+        if (_closing.ElapsedMilliseconds < CloseWaitMs) e.Cancel = true;
     }
 
     // ---- text ------------------------------------------------------------
@@ -571,7 +594,7 @@ public sealed class ProbeForm : Form
 
     private static string Clean(string text)
     {
-        text = Regex.Replace(text, @"[A-Za-z]:\\[^\r\n""']*|\\\\[^\s""']+", "(path)");
+        text = Regex.Replace(text, @"[A-Za-z]:\\[^\r\n""]*|\\\\[^\r\n""]+", "(path)");
         text = Regex.Replace(text, @"\b(USB|FTDIBUS)\\\S+", "(device)", RegexOptions.IgnoreCase);
         text = Regex.Replace(text, @"\b(serial( number| no\.?)?|s/n)\b\s*[:#=]?\s*[A-Za-z0-9-]*\d[A-Za-z0-9-]*", "(serial removed)", RegexOptions.IgnoreCase);
         string pc = Environment.MachineName;
