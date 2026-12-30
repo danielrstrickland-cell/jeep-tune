@@ -34,17 +34,17 @@ jobs:
       - name: Build the Windows 7 bench voltage check (32-bit, .NET Framework 4.6)
         run: dotnet publish windows/Flasher.VppCheck -c Release -f net46 -o out-vpp-win7
 
-      - name: Build Probe A, the bootstrap + unlock check (32-bit exe, Windows 10/11)
-        run: dotnet publish windows/Flasher.ProbeA -c Release -f net8.0-windows -o out-probea
+      - name: Build Jeep PCM test, the read-only unlock + loader test (32-bit exe, Windows 10/11)
+        run: dotnet publish windows/Flasher.ProbeA -c Release -f net8.0-windows -o out-jeeptest
 
-      - name: Build the Windows 7 Probe A (32-bit, .NET Framework 4.6)
-        run: dotnet publish windows/Flasher.ProbeA -c Release -f net46 -o out-probea-win7
+      - name: Build the Windows 7 Jeep PCM test (32-bit, .NET Framework 4.6)
+        run: dotnet publish windows/Flasher.ProbeA -c Release -f net46 -o out-jeeptest-win7
 
       - name: Save a picture of every wizard page
         run: |
           Start-Process -FilePath out\JeepFlasher.exe -ArgumentList '--screenshots','shots' -Wait
           Start-Process -FilePath out-vpp\VppCheck.exe -ArgumentList '--screenshots','shots' -Wait
-          Start-Process -FilePath out-probea\ProbeA.exe -ArgumentList '--screenshots','shots' -Wait
+          Start-Process -FilePath out-jeeptest\JeepTest.exe -ArgumentList '--screenshots','shots' -Wait
           Get-ChildItem shots
 
       - uses: actions/upload-artifact@v4
@@ -79,17 +79,17 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ProbeA
-          path: out-probea/ProbeA.exe
+          name: JeepTest
+          path: out-jeeptest/JeepTest.exe
           if-no-files-found: error
 
-      - name: Package the Windows 7 Probe A
-        run: Compress-Archive -Path out-probea-win7\* -DestinationPath ProbeA-Win7.zip
+      - name: Package the Windows 7 Jeep PCM test
+        run: Compress-Archive -Path out-jeeptest-win7\* -DestinationPath JeepTest-Win7.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ProbeA-Win7
-          path: ProbeA-Win7.zip
+          name: JeepTest-Win7
+          path: JeepTest-Win7.zip
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4

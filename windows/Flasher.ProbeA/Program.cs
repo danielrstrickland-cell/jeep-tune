@@ -1,6 +1,6 @@
 using System.Drawing.Imaging;
 
-namespace JeepFlasher.ProbeA;
+namespace JeepFlasher.JeepTest;
 
 static class Program
 {
@@ -21,13 +21,13 @@ static class Program
             using (var gate = new Bitmap(f.Width, f.Height))
             {
                 f.DrawToBitmap(gate, new Rectangle(0, 0, f.Width, f.Height));
-                gate.Save(Path.Combine(args[1], "probea-gate.png"), ImageFormat.Png);
+                gate.Save(Path.Combine(args[1], "jeeptest-gate.png"), ImageFormat.Png);
             }
             f.ShowMainForPicture();
             Application.DoEvents();
             using var main = new Bitmap(f.Width, f.Height);
             f.DrawToBitmap(main, new Rectangle(0, 0, f.Width, f.Height));
-            main.Save(Path.Combine(args[1], "probea-main.png"), ImageFormat.Png);
+            main.Save(Path.Combine(args[1], "jeeptest-main.png"), ImageFormat.Png);
             return 0;
         }
         Application.Run(new ProbeForm());
