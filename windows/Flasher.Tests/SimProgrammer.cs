@@ -13,8 +13,12 @@ sealed class SimProgrammer(byte[] flash, ProgProtocol p) : IProgrammer
     public bool Erased = false;
     public bool Entered = false;
     public int FailWriteAfterBlocks = -1;   // throw after this many WriteBlock calls (to test interruption/resume)
+    public int FailZeroAfterBlocks = -1;    // throw after this many ProgramZero calls (power loss during the 0x00 pass)
+    public bool FailErase = false;          // throw on Erase (power loss during the erase)
+    public bool FailVerify = false;         // throw on the final read-back verify (power loss during verify)
     public int CorruptAt = -1;              // return a wrong byte at this address on read-back (to test the verify)
     private int _writes;
+    private int _zeros;
 
     public int BlockSize => p.WriteBlock;
     public bool IsReal => false;
@@ -30,9 +34,19 @@ sealed class SimProgrammer(byte[] flash, ProgProtocol p) : IProgrammer
     public void Erase(int start, int end, Action<int> progress, CancellationToken cancel)
     {
         if (!Entered) throw new ProgrammerException("sim: erase before enter");
+        if (FailErase) throw new ProgrammerException("sim: power lost during erase");
         for (int i = start; i < end; i++) flash[i] = 0xFF;
         Erased = true;
         progress(end - start);
+    }
+
+    // Pre-erase 0x00 conditioning: allowed BEFORE the erase (programming only clears bits), unlike WriteBlock.
+    public void ProgramZero(int addr, int length)
+    {
+        if (!Entered) throw new ProgrammerException("sim: zero before enter");
+        if (FailZeroAfterBlocks >= 0 && _zeros >= FailZeroAfterBlocks) throw new ProgrammerException("sim: power lost during 0x00 pass");
+        _zeros++;
+        flash.AsSpan(addr, length).Clear();
     }
 
     public void WriteBlock(int addr, ReadOnlySpan<byte> data)
@@ -47,6 +61,10 @@ sealed class SimProgrammer(byte[] flash, ProgProtocol p) : IProgrammer
     public byte[] ReadBack(int addr, int length)
     {
         if (!Entered) throw new ProgrammerException("sim: read before enter");
+        // Power loss during the FINAL verify: fire only once every block has been written (so the earlier per-block
+        // program verify of block 0, at _writes==1, is untouched) and only on the first block the verify reads.
+        if (FailVerify && addr == 0 && _writes >= Pcm.FlashSize / BlockSize)
+            throw new ProgrammerException("sim: power lost during verify read-back");
         byte[] got = flash.AsSpan(addr, length).ToArray();
         if (CorruptAt >= addr && CorruptAt < addr + length) got[CorruptAt - addr] ^= 0xFF;
         return got;

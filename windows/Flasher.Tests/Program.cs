@@ -580,6 +580,11 @@ ProbeA MakeProbe(BootstrapSimCable cable, out SciChannel sci)
     Check(r.Summary().Contains("Cancelled"), "probe: summary says cancelled");
 }
 
+// --- Probe B (loader read-test), readback-verify + report file, and the guarded-write/recovery step
+ProbeBTests.Run(Check);
+VerifyReportTests.Run(Check);
+WriteRecoveryTests.Run(Check);
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 

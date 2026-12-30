@@ -87,6 +87,17 @@ public sealed class SciProgrammer(SciChannel sci, ProgProtocol p) : IProgrammer
         progress(end - start);
     }
 
+    public void ProgramZero(int addr, int length)
+    {
+        Vpp(true);
+        // Programming only clears bits (to 0), so the pre-erase 0x00 pass uses the same program command as a normal
+        // write, with an all-zero payload. The chip command bytes come from ProgProtocol; with AllConfirmed false this
+        // never reaches a real cable (Enter throws first), so the write lock holds.
+        var zeros = new byte[length];
+        ExpectAck(Block(p.WriteLoad, addr, zeros), p.WriteLoadAck, WriteMs, $"zero buffer at 0x{addr:X5}");
+        ExpectAck(Addr(p.WriteCommit, addr), p.WriteCommitAck, WriteMs, $"burn zeros at 0x{addr:X5}");
+    }
+
     public void WriteBlock(int addr, ReadOnlySpan<byte> data)
     {
         Vpp(true);
