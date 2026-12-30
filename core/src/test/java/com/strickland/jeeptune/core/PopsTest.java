@@ -9,7 +9,7 @@ public final class PopsTest {
         d[0x1001] = 0x04;
         d[0x1002] = 0x02;
         d[0x1003] = 0x73;
-        d[PopsTune.CEILING] = 0x26;
+        for (int cell : new int[] {PopsTune.CELL, PopsTune.CELL_COPY}) d[cell] = d[cell + 1] = 80;
         for (int i = 0; i < PopsTune.ADDRS.length; i++) d[PopsTune.ADDRS[i]] = (byte) PopsTune.OFF[i];
         d[PopsTune.HOW_LONG + 1] = (byte) 255;
         d[PopsTune.SPARE] = (byte) ((d[PopsTune.TARGET] & 0xFF) - PopsTune.sum(d));
@@ -38,8 +38,9 @@ public final class PopsTest {
         bad[PopsTune.SPARE]++;
         T.ok(PopsTune.problem(bad) != null, "wrong checksum");
         byte[] half = image();
-        half[PopsTune.CEILING] = 0x50;
-        T.ok(PopsTune.problem(half) != null, "ceiling raised without the guard");
+        half[PopsTune.CELL] = half[PopsTune.CELL + 1] = 60;
+        half[PopsTune.CELL_COPY] = half[PopsTune.CELL_COPY + 1] = 60;
+        T.ok(PopsTune.problem(half) != null, "spark pulled without the guard");
         byte[] other = image();
         other[0x500] = 1;
         other[PopsTune.SPARE] = (byte) (other[PopsTune.SPARE] - 1);

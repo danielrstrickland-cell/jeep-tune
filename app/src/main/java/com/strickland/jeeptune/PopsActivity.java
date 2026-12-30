@@ -28,7 +28,7 @@ import java.util.Locale;
 public final class PopsActivity extends Activity {
     private static final int REQ_BIN = 1;
     private static final String[] STEPS = {"Pops", "How long", "Check", "Save"};
-    private static final String[] STEP_SUB = {"how much", "each time", "what changes", "new file"};
+    private static final String[] STEP_SUB = {"spark", "each time", "what changes", "new file"};
 
     private byte[] base;
     private int step, level, length = 2, uiVersion;
@@ -185,7 +185,7 @@ public final class PopsActivity extends Activity {
     }
 
     private void amount() {
-        line(middle, "How much of a coast can pop, foot off the gas above 20 mph.", 13, Ui.DIM, 4);
+        line(middle, "Later spark when you lift off around 2800 rpm. Each step is 5 degrees later.", 13, Ui.DIM, 4);
         Button open = Ui.button(this, base == null ? "Open the Ram file" : "Open a different file");
         if (base == null) Ui.primary(open);
         open.setOnClickListener(v -> {
@@ -195,12 +195,12 @@ public final class PopsActivity extends Activity {
             startActivityForResult(i, REQ_BIN);
         });
         if (base == null) {
-            line(middle, "Start from ram_59base_v3.bin.", 13, Ui.AXIS, 16);
+            line(middle, "Start from ram_59base_v4.bin.", 13, Ui.AXIS, 16);
             middle.addView(open, lp(-2, -2, 0, 16));
             return;
         }
-        slider(PopsTune.NAMES, level, v -> level = v, "Off: no pops", "Max: up to 3200 rpm");
-        line(middle, "Higher means more of the coast pops. It does not make them louder.", 13, Ui.AXIS, 16);
+        slider(PopsTune.NAMES, level, v -> level = v, "Off: stock 40\u00B0", "15\u00B0: latest offered");
+        line(middle, "Start at 30\u00B0. Go one step only after driving and logging it. Louder is expected, not proven.", 13, Ui.AXIS, 16);
         middle.addView(open, lp(-2, -2, 0, 16));
     }
 
@@ -211,7 +211,7 @@ public final class PopsActivity extends Activity {
             return;
         }
         slider(PopsTune.LENGTHS, length, v -> length = v, "Short: about 1 s", "Long: about 3 s");
-        line(middle, "The times are estimates. This only limits pops above about 1700 rpm.", 13, Ui.AXIS, 16);
+        line(middle, "Fuel stays on this long after you lift off, which ends the pops.", 13, Ui.AXIS, 16);
     }
 
     private void slider(String[] names, int at, java.util.function.IntConsumer set, String low, String high) {
@@ -239,11 +239,12 @@ public final class PopsActivity extends Activity {
     private void check() {
         line(middle, summary(), 16, Ui.TEXT, 16);
         if (level == 0) {
-            line(middle, "Coasting spark and fuel cut go back to the no-pops settings.", 13, Ui.AXIS, 8);
+            line(middle, "Spark goes back to stock in those cells.", 13, Ui.AXIS, 8);
         } else {
-            line(middle, "Coasting spark drops to 16 degrees (from about 40) below " + PopsTune.ceilingRpm(level)
-                    + " rpm, with fuel on. The coasting fuel cut starts lower (about 1700 rpm instead of 2400) and gives fuel back sooner (about 1450 instead of 1200).", 13, Ui.AXIS, 8);
-            line(middle, "Pops put extra heat and shock into the exhaust and muffler.", 13, Ui.WARN_TX, 16);
+            line(middle, "Spark at light load near 2800 rpm becomes " + PopsTune.degrees(level) + " degrees instead of 40. "
+                    + "It fades to stock by about 2400 and 3200 rpm, and also applies with the pedal barely open there.",
+                    13, Ui.AXIS, 8);
+            line(middle, "Later spark means a hotter exhaust, and the muffler welds take the shock.", 13, Ui.WARN_TX, 16);
         }
     }
 
@@ -261,17 +262,17 @@ public final class PopsActivity extends Activity {
         side.removeAllViews();
         line(side, "What this changes", 15, Ui.TEXT, 0).setTypeface(Ui.MEDIUM);
         line(side, base == null ? "Open a file first" : summary(), 13, Ui.AXIS, 8);
-        line(side, "Coasting spark and fuel cut", 13, Ui.AXIS, 4);
+        line(side, "Spark, light load near 2800 rpm", 13, Ui.AXIS, 4);
         line(side, "Checksum: fixed on save", 13, Ui.AXIS, 4);
         line(side, "Watch on first drive", 15, Ui.TEXT, 20).setTypeface(Ui.MEDIUM);
-        line(side, "Pops when you lift off\nAny pop on a throttle-on shift\nLoud bangs or new muffler noise\n"
-                + "Stall or hanging idle at a stop\nFuel trims\nLog the drive in Jeep Dash", 13, Ui.AXIS, 8);
+        line(side, "Pops lifting off near 2500 to 3000\nNone in the first minutes after a start\nLoud bangs or new muffler noise\n"
+                + "Stall or hanging idle at a stop\nCoolant temp and fuel trims\nLog the drive in Jeep Dash", 13, Ui.AXIS, 8);
         line(side, "Checked in an emulator, not yet heard on the engine.", 12, Ui.DIM, 16);
     }
 
     private String fileName() {
         return level == 0 ? "ram-pops-off.bin"
-                : ("ram-pops-" + PopsTune.NAMES[level] + "-" + PopsTune.LENGTHS[length] + ".bin").toLowerCase(Locale.US);
+                : ("ram-pops-" + PopsTune.degrees(level) + "deg-" + PopsTune.LENGTHS[length] + ".bin").toLowerCase(Locale.US);
     }
 
     private void write() {

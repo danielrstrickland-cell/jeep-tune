@@ -57,18 +57,18 @@ panels with no blur or animation, so they cost the tablet nothing once drawn.
 
 ## Help: Pops wizard
 
-**Pops** (top right) sets the exhaust burble when you coast with your foot off the gas above 20 mph. It works only on
-the 2001 Ram computer file (56040273); start from `ram_59base_v3.bin`. It makes a new file. Nothing is sent to the Jeep.
+**Pops** (top right) sets an exhaust burble when you lift off around 2500 to 3000 rpm. It works only on the 2001 Ram
+computer file (56040273) and starts from `ram_59base_v4.bin`. It makes a new file. Nothing is sent to the Jeep.
 
-1. **Pops:** Off, Light, Medium, Strong or Max. This is how much of a coast can pop (up to 1600, 2016, 2560 or 3200
-   rpm), not how loud. There is no loudness control.
-2. **How long:** Short, Medium or Long, about 1, 2 or 3 seconds (estimated). It only limits pops above about 1700 rpm.
+1. **Pops:** Off, 30, 25, 20 or 15 degrees. This is the spark at light load near 2800 rpm (stock 40). Start at 30 and
+   go one step at a time, logging each drive. It fades to stock by about 2400 and 3200 rpm, and also applies with the
+   pedal barely open there.
+2. **How long:** Short, Medium or Long, about 1, 2 or 3 seconds of fuel after you lift off.
 3. **Check:** what will change.
 4. **Save:** writes a copy to Downloads/JeepTune/ with the checksum fixed.
 
-It works by dropping coasting spark to 16 degrees with fuel on. With pops on, the coasting fuel cut starts lower
-(about 1700 rpm instead of 2400) and gives fuel back sooner (about 1450 instead of 1200). Throttle-on shifts should not pop; lifting off above
-20 mph should, including a shift while coasting. Checked in an emulator, not yet heard on the engine.
+No pops in the first minutes after a start. Later spark runs the exhaust hotter. Checked in an emulator, not yet heard
+on the engine.
 
 ## Tables (calibration viewer)
 
