@@ -18,14 +18,15 @@ public final class PopsTest {
 
     public static void everySettingReadsBackAndOffRestores() {
         byte[] off = image();
-        T.eq(null, PopsTune.problem(off), "usable");
+        String sha = PopsTune.sha256(off);
+        T.eq(null, PopsTune.problem(off, sha), "usable");
         T.eq(0, PopsTune.level(off), "starts Off");
         for (int level = 1; level < PopsTune.NAMES.length; level++) {
             for (int len = 0; len < PopsTune.LENGTHS.length; len++) {
-                byte[] out = PopsTune.apply(off, level, len);
+                byte[] out = PopsTune.apply(off, level, len, sha);
                 T.eq(level, PopsTune.level(out), "level");
                 T.eq(len, PopsTune.length(out), "length");
-                T.eq(off, PopsTune.apply(out, 0, len), "Off restores the file exactly");
+                T.eq(off, PopsTune.apply(out, 0, len, sha), "Off restores the file exactly");
             }
         }
     }
@@ -39,5 +40,9 @@ public final class PopsTest {
         byte[] half = image();
         half[PopsTune.CEILING] = 0x50;
         T.ok(PopsTune.problem(half) != null, "ceiling raised without the guard");
+        byte[] other = image();
+        other[0x500] = 1;
+        other[PopsTune.SPARE] = (byte) (other[PopsTune.SPARE] - 1);
+        T.ok(PopsTune.problem(other, PopsTune.sha256(image())) != null, "a file the wizard does not know");
     }
 }

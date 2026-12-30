@@ -242,7 +242,7 @@ public final class PopsActivity extends Activity {
             line(middle, "Coasting spark and fuel cut go back to the no-pops settings.", 13, Ui.AXIS, 8);
         } else {
             line(middle, "Coasting spark drops to 16 degrees (from about 40) below " + PopsTune.ceilingRpm(level)
-                    + " rpm, with fuel on. The coasting fuel cut moves higher to allow it.", 13, Ui.AXIS, 8);
+                    + " rpm, with fuel on. The coasting fuel cut starts lower (about 1700 rpm instead of 2400) and gives fuel back sooner (about 1450 instead of 1200).", 13, Ui.AXIS, 8);
             line(middle, "Pops put extra heat and shock into the exhaust and muffler.", 13, Ui.WARN_TX, 16);
         }
     }

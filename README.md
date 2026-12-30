@@ -66,7 +66,8 @@ the 2001 Ram computer file (56040273); start from `ram_59base_v3.bin`. It makes 
 3. **Check:** what will change.
 4. **Save:** writes a copy to Downloads/JeepTune/ with the checksum fixed.
 
-It works by dropping coasting spark to 16 degrees with fuel on. Throttle-on shifts should not pop; lifting off above
+It works by dropping coasting spark to 16 degrees with fuel on. With pops on, the coasting fuel cut starts lower
+(about 1700 rpm instead of 2400) and gives fuel back sooner (about 1450 instead of 1200). Throttle-on shifts should not pop; lifting off above
 20 mph should, including a shift while coasting. Checked in an emulator, not yet heard on the engine.
 
 ## Tables (calibration viewer)
