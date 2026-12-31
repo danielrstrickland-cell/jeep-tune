@@ -31,7 +31,11 @@ public final class PopsActivity extends Activity {
     private static final String[] STEP_SUB = {"spark", "each time", "what changes", "new file"};
 
     private byte[] base;
-    private int step, level, length = 2, uiVersion;
+    private int step, level, range, length = 2, uiVersion;
+    /** For each range: where it pops, how often on the logged drives, and the exhaust heat next to Mid. */
+    private static final String[] RANGE_RPM = {"2400 to 3200", "2000 to 2800", "2000 to 3200"};
+    private static final String[] RANGE_OFTEN = {"about 3 times an hour", "about 8 times an hour", "about 10 times an hour"};
+    private static final String[] RANGE_HEAT = {"least exhaust heat", "about 3x the exhaust heat of Mid", "about 4x the exhaust heat of Mid"};
     private String saved = "";
     private Shell shell;
     private LinearLayout rail, middle, side;
@@ -48,10 +52,12 @@ public final class PopsActivity extends Activity {
         } catch (IOException ignored) { }
         level = base == null ? 0 : PopsTune.level(base);
         length = base == null ? 2 : PopsTune.length(base);
+        range = base == null ? PopsTune.MID : PopsTune.range(base);
         if (b != null) {
             step = b.getInt("step");
             level = b.getInt("level", level);
             length = b.getInt("length", length);
+            range = b.getInt("range", range);
         }
         build();
     }
@@ -62,6 +68,7 @@ public final class PopsActivity extends Activity {
         b.putInt("step", step);
         b.putInt("level", level);
         b.putInt("length", length);
+        b.putInt("range", range);
     }
 
     @Override
@@ -185,7 +192,7 @@ public final class PopsActivity extends Activity {
     }
 
     private void amount() {
-        line(middle, "Later spark when you lift off around 2800 rpm. Each step is 5 degrees later.", 13, Ui.DIM, 4);
+        line(middle, "Later spark when you lift off. Each step is 5 degrees later.", 13, Ui.DIM, 4);
         Button open = Ui.button(this, base == null ? "Open the Ram file" : "Open a different file");
         if (base == null) Ui.primary(open);
         open.setOnClickListener(v -> {
@@ -201,6 +208,20 @@ public final class PopsActivity extends Activity {
         }
         slider(PopsTune.NAMES, level, v -> level = v, "Off: stock 40\u00B0", "10\u00B0: latest, reach it one step at a time");
         line(middle, "Start at 30\u00B0. Go one step only after driving and logging it. Louder is expected, not proven.", 13, Ui.AXIS, 16);
+        line(middle, "Range", 15, Ui.TEXT, 16).setTypeface(Ui.MEDIUM);
+        LinearLayout box = Ui.segBox(this);
+        for (int i = 0; i < PopsTune.RANGES.length; i++) {
+            final int to = i;
+            Button c = Ui.segButton(box, PopsTune.RANGES[i]);
+            Ui.seg(c, i == range);
+            c.setOnClickListener(v -> {
+                range = to;
+                saved = "";
+                show();
+            });
+        }
+        middle.addView(box, lp(-2, -2, 0, 8));
+        line(middle, rangeText(), 13, range == PopsTune.MID ? Ui.AXIS : Ui.WARN_TX, 8);
         middle.addView(open, lp(-2, -2, 0, 16));
     }
 
@@ -211,7 +232,7 @@ public final class PopsActivity extends Activity {
             return;
         }
         slider(PopsTune.LENGTHS, length, v -> length = v, "Short: about 1 s", "Long: about 3 s");
-        line(middle, "Fuel stays on this long after you lift off, which ends the pops.", 13, Ui.AXIS, 16);
+        line(middle, "Fuel stays on this long after you lift off, which ends the pops, even on a long steady coast.", 13, Ui.AXIS, 16);
     }
 
     private void slider(String[] names, int at, java.util.function.IntConsumer set, String low, String high) {
@@ -241,9 +262,13 @@ public final class PopsActivity extends Activity {
         if (level == 0) {
             line(middle, "Spark goes back to stock in those cells.", 13, Ui.AXIS, 8);
         } else {
-            line(middle, "Spark at light load near 2800 rpm becomes " + PopsTune.degrees(level) + " degrees instead of 40. "
-                    + "It fades to stock by about 2400 and 3300 rpm, and also applies with the pedal barely open there.",
+            line(middle, "Spark at light load from about " + RANGE_RPM[range] + " rpm becomes " + PopsTune.degrees(level)
+                    + " degrees instead of 40, fading in and out at the ends. It also applies with the pedal barely open there.",
                     13, Ui.AXIS, 8);
+            if (range != PopsTune.MID)
+                line(middle, "The coasting fuel cut starts at about 2000 rpm instead of 2400, so long coasts stop popping.",
+                        13, Ui.AXIS, 8);
+            line(middle, PopsTune.RANGES[range] + " range: " + RANGE_OFTEN[range] + ", " + RANGE_HEAT[range] + ".", 13, Ui.AXIS, 8);
             line(middle, "Later spark means a hotter exhaust, and the muffler welds take the shock.", 13, Ui.WARN_TX, 16);
         }
     }
@@ -254,30 +279,34 @@ public final class PopsActivity extends Activity {
         if (!saved.isEmpty()) line(middle, saved, 14, Ui.GREEN, 16);
     }
 
+    private String rangeText() {
+        return RANGE_RPM[range] + " rpm, " + RANGE_OFTEN[range] + " on your logs, " + RANGE_HEAT[range] + ".";
+    }
+
     private String summary() {
-        return level == 0 ? "Pops: Off" : "Pops: " + PopsTune.NAMES[level] + ", " + PopsTune.LENGTHS[length].toLowerCase(Locale.US);
+        return level == 0 ? "Pops: Off" : "Pops: " + PopsTune.NAMES[level] + ", " + PopsTune.RANGES[range].toLowerCase(Locale.US) + " range, " + PopsTune.LENGTHS[length].toLowerCase(Locale.US);
     }
 
     private void side() {
         side.removeAllViews();
         line(side, "What this changes", 15, Ui.TEXT, 0).setTypeface(Ui.MEDIUM);
         line(side, base == null ? "Open a file first" : summary(), 13, Ui.AXIS, 8);
-        line(side, "Spark, light load near 2800 rpm", 13, Ui.AXIS, 4);
+        line(side, base == null || level == 0 ? "Spark at light load" : "Spark, light load, " + RANGE_RPM[range] + " rpm", 13, Ui.AXIS, 4);
         line(side, "Checksum: fixed on save", 13, Ui.AXIS, 4);
         line(side, "Watch on first drive", 15, Ui.TEXT, 20).setTypeface(Ui.MEDIUM);
-        line(side, "Pops lifting off near 2500 to 3000\nNone in the first minutes after a start\nLoud bangs or new muffler noise\n"
+        line(side, "Pops when you lift off in your range\nNone in the first minutes after a start\nLoud bangs or new muffler noise\n"
                 + "Stall or hanging idle at a stop\nCoolant temp and fuel trims\nLog the drive in Jeep Dash", 13, Ui.AXIS, 8);
         line(side, "Checked in an emulator, not yet heard on the engine.", 12, Ui.DIM, 16);
     }
 
     private String fileName() {
         return level == 0 ? "ram-pops-off.bin"
-                : ("ram-pops-" + PopsTune.degrees(level) + "deg-" + PopsTune.LENGTHS[length] + ".bin").toLowerCase(Locale.US);
+                : ("ram-pops-" + PopsTune.degrees(level) + "deg-" + PopsTune.RANGES[range] + "-" + PopsTune.LENGTHS[length] + ".bin").toLowerCase(Locale.US);
     }
 
     private void write() {
         try {
-            saved = Saver.saveBytes(this, PopsTune.apply(base, level, length), fileName());
+            saved = Saver.saveBytes(this, PopsTune.apply(base, level, range, length), fileName());
         } catch (IOException | RuntimeException e) {
             saved = "";
             Toast.makeText(this, "Could not save: " + e.getMessage(), Toast.LENGTH_LONG).show();
@@ -306,6 +335,7 @@ public final class PopsActivity extends Activity {
             base = d;
             level = PopsTune.level(d);
             length = PopsTune.length(d);
+            range = PopsTune.range(d);
             saved = "";
             String p = uri.getLastPathSegment();
             getPreferences(MODE_PRIVATE).edit().putString("name", p == null ? "Ram file" : p.substring(p.lastIndexOf('/') + 1)).apply();

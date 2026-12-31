@@ -57,12 +57,14 @@ panels with no blur or animation, so they cost the tablet nothing once drawn.
 
 ## Help: Pops wizard
 
-**Pops** (top right) sets an exhaust burble when you lift off around 2500 to 3000 rpm. It works only on the 2001 Ram
+**Pops** (top right) sets an exhaust burble when you lift off. It works only on the 2001 Ram
 computer file (56040273) and starts from `ram_59base_v7.bin`. It makes a new file. Nothing is sent to the Jeep.
 
-1. **Pops:** Off, 30, 25, 20, 15 or 10 degrees. This is the spark at light load near 2800 rpm (stock 40). Start at 30 and
-   go one step at a time, logging each drive. It fades to stock by about 2400 and 3300 rpm, and also applies with the
-   pedal barely open there.
+1. **Pops:** Off, 30, 25, 20, 15 or 10 degrees. This is the spark at light load in the chosen range (stock 40). Start
+   at 30 and go one step at a time, logging each drive. It also applies with the pedal barely open there.
+   **Range** picks where it happens: Mid (2400 to 3200 rpm, about 3 times an hour on logged drives), Lower (2000 to
+   2800, about 8 an hour, about 3 times the exhaust heat) or Wider (2000 to 3200, about 10 an hour, about 4 times the
+   heat). Lower and Wider also start the coasting fuel cut at about 2000 rpm instead of 2400.
 2. **How long:** Short, Medium or Long, about 1, 2 or 3 seconds of fuel after you lift off.
 3. **Check:** what will change.
 4. **Save:** writes a copy to Downloads/JeepTune/ with the checksum fixed.
