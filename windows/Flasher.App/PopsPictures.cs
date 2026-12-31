@@ -55,7 +55,7 @@ internal static class PopsPictures
     private static void Scale(Form f, float k)
     {
         if (k == 1f) return;
-        var fonts = All(f).Prepend(f).Select(c => (c, font: c.Font)).ToList();
+        var fonts = new Control[] { f }.Concat(All(f)).Select(c => (c, font: c.Font)).ToList();
         foreach (var (c, font) in fonts) c.Font = new Font(font.FontFamily, font.Size * k, font.Style);
         f.Scale(new SizeF(k, k));
     }
