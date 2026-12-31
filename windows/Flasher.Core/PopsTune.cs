@@ -8,9 +8,9 @@ namespace JeepFlasher.Core;
 public static class PopsTune
 {
     public const int Size = 262144;
-    /// <summary>ram_59base_v7.bin, the one file the settings were checked on. With pops Off a file matches this.</summary>
-    public const string BaseSha256 = "168f779db4cce5c27c9cea7cd25d70e5781d3f85250e3d299ce89f06e95a199c";
-    public const string BaseName = "ram_59base_v7.bin";
+    /// <summary>ram_59base_v8.bin, the one file the settings were checked on. With pops Off a file matches this.</summary>
+    public const string BaseSha256 = "cfbc306ab86b2e516978c542304d62c57c82c9b23bbacc82dc4319debcc51011";
+    public const string BaseName = "ram_59base_v8.bin";
 
     public const int HowLong = 0x46A4, CutStartAddr = 0x46CD;
     const int SumEnd = 0x38400, Spare = 0x383FF, Target = 0x1003;

@@ -41,9 +41,9 @@ static class PopsTests
         byte[] real = File.ReadAllBytes(path);
         string[][] want =
         {
-            new[] { "90365815", "6a4acb64", "828669f7", "e4bc3ba0", "8490d3ea" },
-            new[] { "891c5a95", "0e138693", "9ca5f588", "bf4ae338", "c6fc02d4" },
-            new[] { "652c1850", "d4eafd2e", "4932bab2", "496c3dcb", "5e6a2eef" },
+            new[] { "f8cc548d2c6e", "4aac4f29e771", "49b8e9e2eb29", "33372c61e363", "bbfc6859ab4d" },
+            new[] { "ad291628b89d", "2b639f98299b", "c26febcc5315", "f59e0c3ab127", "d126be74e1be" },
+            new[] { "2703908ad788", "4822869effb3", "45aab631177c", "4837e03d1b02", "c1191af4bd8a" },
         };
         for (int range = 0; range < 3; range++)
             for (int level = 1; level <= 5; level++)
