@@ -95,5 +95,29 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: wizard-pages
-          path: shots/*.png
+          path: |
+            shots/*.png
+            shots/fit.txt
           if-no-files-found: error
+
+  # The pops screen pictures go to their own throwaway branch so they can be looked at without the artifact download.
+  pictures:
+    if: github.ref == 'refs/heads/batch-pops-win'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wizard-pages
+          path: shots
+      - name: Push the pictures
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b batch-pops-shots
+          git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures from ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" batch-pops-shots

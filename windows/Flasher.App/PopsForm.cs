@@ -69,6 +69,16 @@ public sealed class PopsForm : Form
         Controls.AddRange(new Control[] { l, box });
     }
 
+    /// <summary>Sets the screen up as if a base file were open, for the build's pictures.</summary>
+    internal void ShowForPicture(int level, int range, int length)
+    {
+        _file.Text = PopsTune.BaseName;
+        _strength.SelectedIndex = level;
+        _range.SelectedIndex = range;
+        _length.SelectedIndex = length;
+        _save.Enabled = true;
+    }
+
     private void Refill()
     {
         if (_info.Parent == null) return;
