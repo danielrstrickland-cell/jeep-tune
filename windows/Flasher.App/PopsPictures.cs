@@ -34,6 +34,8 @@ internal static class PopsPictures
                 if (!All(w).Any(c => c.Visible && c.Text.Contains("Pops wizard"))) continue;
                 Scale(w, k);
                 Snap(w, dir, $"write-page-{percent}", report);
+                w.ShowPickedForPicture(Path.Combine(dir, PopsTune.FileName(PopsTune.Names.Length - 1, PopsTune.Ranges.Length - 1, 1)));
+                Snap(w, dir, $"write-picked-{percent}", report);
                 break;
             }
         }

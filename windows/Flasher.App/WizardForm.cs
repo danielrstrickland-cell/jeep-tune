@@ -844,6 +844,12 @@ public sealed class WizardForm : Form
         RefreshWriteChecks();
     }
 
+    // the whole path does not fit beside the button; it is still shown in the confirm box and the log
+    private static string ImageLabel(string path) => Path.GetFileName(path);
+
+    /// <summary>For the CI pictures only: the write page as it looks after a file is picked.</summary>
+    internal void ShowPickedForPicture(string path) => _writeFile.Text = ImageLabel(path);
+
     private string ConfirmPhrase() => "WRITE " + (_part.Length > 0 ? _part : "?");
 
     private WriteReadiness? BuildReadiness()
@@ -864,7 +870,7 @@ public sealed class WizardForm : Form
 
     private void RefreshWriteChecks()
     {
-        _writeFile.Text = _writeImage == null ? "(no image chosen)" : _writeImagePath;
+        _writeFile.Text = _writeImage == null ? "(no image chosen)" : ImageLabel(_writeImagePath);
         var sb = new StringBuilder();
         void L(string s = "") => sb.Append(s).Append("\r\n");
 
