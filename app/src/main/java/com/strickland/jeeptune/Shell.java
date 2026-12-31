@@ -128,7 +128,7 @@ final class Shell {
      */
     void refresh() {
         sub(TABLES, Work.tableName.isEmpty() ? "View and edit" : Work.tableName);
-        if (sub[SIMULATE].getText().length() == 0) sub(SIMULATE, "Drive log replay, dyno estimate");
+        if (sub[SIMULATE].getText().length() == 0) sub(SIMULATE, "Log replay and dyno");
         new Thread(() -> {
             ReadJob verified = null;
             boolean any = false;

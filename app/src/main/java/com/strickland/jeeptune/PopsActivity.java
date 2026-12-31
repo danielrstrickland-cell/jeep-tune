@@ -2,6 +2,7 @@ package com.strickland.jeeptune;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -38,7 +39,7 @@ public final class PopsActivity extends Activity {
     private static final String[] RANGE_HEAT = {"least exhaust heat", "about 3x the exhaust heat of Mid", "about 4x the exhaust heat of Mid"};
     private String saved = "";
     private Shell shell;
-    private LinearLayout rail, middle, side;
+    private LinearLayout rail, middle, side, navHolder;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -102,7 +103,22 @@ public final class PopsActivity extends Activity {
         LinearLayout body = new LinearLayout(this);
         rail = Ui.card(this);
         body.addView(rail, new LinearLayout.LayoutParams(0, -1, 2));
-        middle = column(body, 5);
+        // Back and Next sit under the scrolling part, so larger text can never push them off the screen
+        LinearLayout centre = new LinearLayout(this);
+        centre.setOrientation(LinearLayout.VERTICAL);
+        centre.setBackground(Ui.glass(this));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -1, 5);
+        cp.leftMargin = dp(12);
+        body.addView(centre, cp);
+        ScrollView sv = new ScrollView(this);
+        middle = new LinearLayout(this);
+        middle.setOrientation(LinearLayout.VERTICAL);
+        middle.setPadding(dp(20), dp(16), dp(20), dp(8));
+        sv.addView(middle);
+        centre.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        navHolder = new LinearLayout(this);
+        navHolder.setPadding(dp(20), dp(8), dp(20), dp(16));
+        centre.addView(navHolder, new LinearLayout.LayoutParams(-1, -2));
         side = column(body, 3);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1);
         bl.topMargin = dp(12);
@@ -114,7 +130,6 @@ public final class PopsActivity extends Activity {
 
     private LinearLayout column(LinearLayout body, int weight) {
         ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
         sv.setBackground(Ui.glass(this));
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
@@ -165,7 +180,7 @@ public final class PopsActivity extends Activity {
         else if (step == 2) check();
         else save();
 
-        middle.addView(new android.view.View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        navHolder.removeAllViews();
         LinearLayout nav = new LinearLayout(this);
         if (step > 0) {
             Button back = Ui.button(this, "Back");
@@ -174,6 +189,11 @@ public final class PopsActivity extends Activity {
                 show();
             });
             nav.addView(back);
+        } else if (base != null) {
+            // first step has no Back, so changing the file lives there
+            Button other = Ui.button(this, "Open a different file");
+            other.setOnClickListener(v -> pick());
+            nav.addView(other);
         }
         nav.addView(new android.view.View(this), new LinearLayout.LayoutParams(0, 1, 1));
         Button next = Ui.button(this, step == 3 ? "Save file" : "Next");
@@ -186,22 +206,17 @@ public final class PopsActivity extends Activity {
             } else write();
         });
         nav.addView(next, lp(dp(160), -2, 0, 0));
-        middle.addView(nav, lp(-1, -2, 0, 16));
+        navHolder.addView(nav, new LinearLayout.LayoutParams(-1, -2));
         side();
         shell.file(base == null ? "no file open" : getPreferences(MODE_PRIVATE).getString("name", "Ram file"));
     }
 
     private void amount() {
         line(middle, "Later spark when you lift off. Each step is 5 degrees later.", 13, Ui.DIM, 4);
-        Button open = Ui.button(this, base == null ? "Open the Ram file" : "Open a different file");
-        if (base == null) Ui.primary(open);
-        open.setOnClickListener(v -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType("*/*");
-            startActivityForResult(i, REQ_BIN);
-        });
         if (base == null) {
+            Button open = Ui.button(this, "Open the Ram file");
+            Ui.primary(open);
+            open.setOnClickListener(v -> pick());
             line(middle, "Start from ram_59base_v8.bin.", 13, Ui.AXIS, 16);
             middle.addView(open, lp(-2, -2, 0, 16));
             return;
@@ -222,7 +237,13 @@ public final class PopsActivity extends Activity {
         }
         middle.addView(box, lp(-2, -2, 0, 8));
         line(middle, rangeText(), 13, range == PopsTune.MID ? Ui.AXIS : Ui.WARN_TX, 8);
-        middle.addView(open, lp(-2, -2, 0, 16));
+    }
+
+    private void pick() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, REQ_BIN);
     }
 
     private void howLong() {
@@ -240,6 +261,10 @@ public final class PopsActivity extends Activity {
         SeekBar bar = new SeekBar(this);
         bar.setMax(names.length - 1);
         bar.setProgress(at);
+        // the device theme's slider is nearly invisible on the light theme
+        bar.setThumbTintList(ColorStateList.valueOf(Ui.ACC));
+        bar.setProgressTintList(ColorStateList.valueOf(Ui.ACC));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(Ui.MUTED));
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
                 set.accept(v);
