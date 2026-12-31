@@ -585,6 +585,7 @@ ProbeBTests.Run(Check);
 VerifyReportTests.Run(Check);
 WriteRecoveryTests.Run(Check);
 WriteHardeningTests.Run(Check);
+TwoLaneKernelTests.Run(Check);
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

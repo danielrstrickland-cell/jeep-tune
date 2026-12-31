@@ -53,10 +53,12 @@ public sealed class ProgProtocol
 
     // ---- RAM kernel (the little program the loader runs to erase/write/read) ----
     /// <summary>
-    /// The worker kernel for the 68HC16 JTEC. It is NOT in this repo: it is machine code, licensed (GPL reference),
-    /// and unproven for this part. The operator points the wizard at a kernel file; without one the write path is off.
+    /// The worker kernel for the 68HC16 JTEC: OUR OWN <see cref="JtecWriteKernel"/>, written from the public 28F010
+    /// datasheet + 68HC16 reference (no GPL code copied). It is wired here so the scaffold is complete, but it is
+    /// SIMULATION-TESTED ONLY and the write stays fully LOCKED — every Confirmed flag below is false, so
+    /// <see cref="SciProgrammer.Enter"/> refuses a real cable and this kernel is never uploaded to a real PCM.
     /// </summary>
-    public byte[]? Kernel = null;
+    public byte[]? Kernel = JtecWriteKernel.Code;
     /// <summary>
     /// RAM address the loader is uploaded to and run from. SBEC3 uses 0x0100 (see sources below); JTEC's internal RAM
     /// is at ~0xF8000, and 0x0100 is FLASH on a JTEC, so the JTEC load address is NOT the SBEC3 value and is NOT yet
