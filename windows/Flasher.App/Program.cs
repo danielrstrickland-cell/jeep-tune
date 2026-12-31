@@ -27,6 +27,14 @@ static class Program
                 f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
                 bmp.Save(Path.Combine(args[1], $"page-{i + 1}.png"), ImageFormat.Png);
             }
+            using (var pops = new PopsForm(args[1]))
+            {
+                pops.Show();
+                Application.DoEvents();
+                using var shot = new Bitmap(pops.Width, pops.Height);
+                pops.DrawToBitmap(shot, new Rectangle(0, 0, pops.Width, pops.Height));
+                shot.Save(Path.Combine(args[1], "pops.png"), ImageFormat.Png);
+            }
             using Form r = WizardForm.ResultsForPicture();
             r.Show();
             Application.DoEvents();

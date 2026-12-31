@@ -61,7 +61,7 @@ public sealed class WizardForm : Form
     private readonly Button _compare = new(), _readAgain = new();
     private readonly Label _writeFile = new(), _writeStatus = new();
     private readonly TextBox _writeChecks = new(), _confirm = new();
-    private readonly Button _pickWrite = new(), _writeBtn = new();
+    private readonly Button _pickWrite = new(), _writeBtn = new(), _popsBtn = new();
     private readonly ProgressBar _writeBar = new();
 
     private sealed record Page(string Title, string Subtitle, Panel Panel, bool Welcome = false);
@@ -275,6 +275,9 @@ public sealed class WizardForm : Form
         Btn(_writeBtn, "&Write", 250, 213, (_, _) => { if (_busy) _stop?.Cancel(); else StartWrite(); });
         _writeBtn.Enabled = false;
         p.Controls.Add(_writeBtn);
+        Btn(_popsBtn, "&Pops wizard...", 400, 213, (_, _) => MakePopsFile());
+        _popsBtn.Width = 120;
+        p.Controls.Add(_popsBtn);
         _writeBar.SetBounds(40, 246, 480, 18);
         _writeBar.Maximum = Pcm.FlashSize;
         p.Controls.Add(_writeBar);
@@ -826,6 +829,21 @@ public sealed class WizardForm : Form
         RefreshWriteChecks();
     }
 
+    /// <summary>Makes a pops file and picks it as the image. It gets the same checks as any file, and arming starts over.</summary>
+    private void MakePopsFile()
+    {
+        using var dlg = new PopsForm(SaveFolder.Choose(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), AppDomain.CurrentDomain.BaseDirectory));
+        if (dlg.ShowDialog(this) != DialogResult.OK || dlg.SavedPath == null) return;
+        try
+        {
+            _writeImage = File.ReadAllBytes(dlg.SavedPath);
+            _writeImagePath = dlg.SavedPath;
+            _confirm.Text = "";
+        }
+        catch (IOException ex) { _writeStatus.Text = "Could not read the file: " + ex.Message; }
+        RefreshWriteChecks();
+    }
+
     private string ConfirmPhrase() => "WRITE " + (_part.Length > 0 ? _part : "?");
 
     private WriteReadiness? BuildReadiness()
@@ -885,7 +903,7 @@ public sealed class WizardForm : Form
 
         _writeBtn.Text = _busy ? "&Stop" : "&Write";
         _writeBtn.Enabled = _busy || (!_busy && r != null && WriteGate.CanWrite(r));
-        _pickWrite.Enabled = !_busy;
+        _pickWrite.Enabled = _popsBtn.Enabled = !_busy;
         _confirm.Enabled = !_busy;
     }
 
