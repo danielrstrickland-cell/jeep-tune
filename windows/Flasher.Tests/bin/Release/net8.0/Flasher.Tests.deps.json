@@ -1,0 +1,36 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {
+      "Flasher.Tests/1.0.0": {
+        "dependencies": {
+          "Flasher.Core": "1.0.0"
+        },
+        "runtime": {
+          "Flasher.Tests.dll": {}
+        }
+      },
+      "Flasher.Core/1.0.0": {
+        "runtime": {
+          "Flasher.Core.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Flasher.Tests/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Flasher.Core/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

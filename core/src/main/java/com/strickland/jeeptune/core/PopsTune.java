@@ -32,8 +32,8 @@ public final class PopsTune {
     static final int[] OFF = {0x87, 0xFF, 0xFF, 0xFF, 0xFF, 0x68, 0xE4, 0x78, 0xE0};
     static final int[] ON = {0x89, 0xF0, 0xEC, 0xFF, 0x00, 0xF0, 0xEC, 0xFF, 0x00};
 
-    /** ram_59base_v7.bin, the one file the settings were checked on. With its pops settings set to Off it matches this. */
-    private static final String BASE_SHA = "168f779db4cce5c27c9cea7cd25d70e5781d3f85250e3d299ce89f06e95a199c";
+    /** ram_59base_v8.bin, the one file the settings were checked on. With its pops settings set to Off it matches this. */
+    private static final String BASE_SHA = "cfbc306ab86b2e516978c542304d62c57c82c9b23bbacc82dc4319debcc51011";
 
     private PopsTune() { }
 
@@ -48,7 +48,7 @@ public final class PopsTune {
             return "This wizard only works on the 2001 Ram computer file (56040273).";
         if (level(img) < 0) return "The pops settings in this file are not what the wizard expects, so it was left alone.";
         if (sum(img) != (img[TARGET] & 0xFF)) return "This file's checksum is already wrong, so it was left alone.";
-        if (!sha256(set(img, 0, MID, 0)).equals(baseSha)) return "This is not a file the wizard knows. Open ram_59base_v7.bin.";
+        if (!sha256(set(img, 0, MID, 0)).equals(baseSha)) return "This is not a file the wizard knows. Open ram_59base_v8.bin.";
         return null;
     }
 

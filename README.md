@@ -58,7 +58,7 @@ panels with no blur or animation, so they cost the tablet nothing once drawn.
 ## Help: Pops wizard
 
 **Pops** (top right) sets an exhaust burble when you lift off. It works only on the 2001 Ram
-computer file (56040273) and starts from `ram_59base_v7.bin`. It makes a new file. Nothing is sent to the Jeep.
+computer file (56040273) and starts from `ram_59base_v8.bin`. It makes a new file. Nothing is sent to the Jeep.
 
 1. **Pops:** Off, 30, 25, 20, 15 or 10 degrees. This is the spark at light load in the chosen range (stock 40). Start
    at 30 and go one step at a time, logging each drive. It also applies with the pedal barely open there.

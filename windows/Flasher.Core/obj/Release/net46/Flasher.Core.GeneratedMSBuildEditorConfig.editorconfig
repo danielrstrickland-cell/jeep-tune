@@ -1,0 +1,5 @@
+is_global = true
+build_property.RootNamespace = JeepFlasher.Core
+build_property.ProjectDir = /home/user/jeep-tune/windows/Flasher.Core/
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 

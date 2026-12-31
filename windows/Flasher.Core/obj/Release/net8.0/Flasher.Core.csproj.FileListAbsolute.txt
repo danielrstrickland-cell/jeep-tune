@@ -1,0 +1,12 @@
+/home/user/jeep-tune/windows/Flasher.Core/bin/Release/net8.0/Flasher.Core.deps.json
+/home/user/jeep-tune/windows/Flasher.Core/bin/Release/net8.0/Flasher.Core.dll
+/home/user/jeep-tune/windows/Flasher.Core/bin/Release/net8.0/Flasher.Core.pdb
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net8.0/Flasher.Core.GeneratedMSBuildEditorConfig.editorconfig
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net8.0/Flasher.Core.AssemblyInfoInputs.cache
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net8.0/Flasher.Core.AssemblyInfo.cs
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net8.0/Flasher.Core.csproj.CoreCompileInputs.cache
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net8.0/Flasher.Core.sourcelink.json
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net8.0/Flasher.Core.dll
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net8.0/refint/Flasher.Core.dll
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net8.0/Flasher.Core.pdb
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net8.0/ref/Flasher.Core.dll

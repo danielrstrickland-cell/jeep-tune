@@ -1,0 +1,15 @@
+/home/user/jeep-tune/windows/Flasher.Core/bin/Release/net46/Flasher.Core.dll
+/home/user/jeep-tune/windows/Flasher.Core/bin/Release/net46/Flasher.Core.pdb
+/home/user/jeep-tune/windows/Flasher.Core/bin/Release/net46/System.Buffers.dll
+/home/user/jeep-tune/windows/Flasher.Core/bin/Release/net46/System.Memory.dll
+/home/user/jeep-tune/windows/Flasher.Core/bin/Release/net46/System.Runtime.CompilerServices.Unsafe.dll
+/home/user/jeep-tune/windows/Flasher.Core/bin/Release/net46/System.ValueTuple.dll
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net46/Flasher.Core.csproj.AssemblyReference.cache
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net46/Flasher.Core.GeneratedMSBuildEditorConfig.editorconfig
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net46/Flasher.Core.AssemblyInfoInputs.cache
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net46/Flasher.Core.AssemblyInfo.cs
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net46/Flasher.Core.csproj.CoreCompileInputs.cache
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net46/Flasher.Core.sourcelink.json
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net46/Flasher.Core.csproj.CopyComplete
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net46/Flasher.Core.dll
+/home/user/jeep-tune/windows/Flasher.Core/obj/Release/net46/Flasher.Core.pdb

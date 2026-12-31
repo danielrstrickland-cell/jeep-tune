@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "dgSpecHash": "4+Fh14Rj8/vgndKHOG2++mSUzU6M4RQppTLAwTvmJ1m5QqitVF7g3luFZAjVfFVIJWjNkKU1duXCoqnddkgwBA==",
+  "success": true,
+  "projectFilePath": "/home/user/jeep-tune/windows/Flasher.App/Flasher.App.csproj",
+  "expectedPackageFiles": [
+    "/root/.nuget/packages/microsoft.net.illink.tasks/8.0.34/microsoft.net.illink.tasks.8.0.34.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.netframework.referenceassemblies/1.0.3/microsoft.netframework.referenceassemblies.1.0.3.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.netframework.referenceassemblies.net46/1.0.3/microsoft.netframework.referenceassemblies.net46.1.0.3.nupkg.sha512",
+    "/root/.nuget/packages/system.buffers/4.5.1/system.buffers.4.5.1.nupkg.sha512",
+    "/root/.nuget/packages/system.memory/4.5.5/system.memory.4.5.5.nupkg.sha512",
+    "/root/.nuget/packages/system.runtime.compilerservices.unsafe/4.5.3/system.runtime.compilerservices.unsafe.4.5.3.nupkg.sha512",
+    "/root/.nuget/packages/system.valuetuple/4.5.0/system.valuetuple.4.5.0.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.netcore.app.runtime.win-x86/8.0.34/microsoft.netcore.app.runtime.win-x86.8.0.34.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.windowsdesktop.app.ref/8.0.34/microsoft.windowsdesktop.app.ref.8.0.34.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.windowsdesktop.app.runtime.win-x86/8.0.34/microsoft.windowsdesktop.app.runtime.win-x86.8.0.34.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.aspnetcore.app.runtime.win-x86/8.0.34/microsoft.aspnetcore.app.runtime.win-x86.8.0.34.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.netcore.app.host.win-x86/8.0.34/microsoft.netcore.app.host.win-x86.8.0.34.nupkg.sha512"
+  ],
+  "logs": []
+}
