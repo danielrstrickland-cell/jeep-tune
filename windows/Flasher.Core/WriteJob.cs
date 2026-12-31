@@ -67,9 +67,10 @@ public static class WriteGate
         "54516cc2", "725edbd6",                          // v4 base / pops
         "34399b44", "e94f4b12",                          // v5 base / pops
         "7ecd4575", "2e224872",                          // v6 base / pops
+        "388052f9",                                      // v7 pops RETIRED (N/P idle guard gap); base v7 168f779d is the APPROVED no-pops file, not blocked
     };
 
-    /// <summary>True if this image is a known-superseded Ram tune (full SHA match, or a known prefix for v3 to v6).</summary>
+    /// <summary>True if this image is a known-superseded Ram tune (full SHA match, or a known prefix for v3 to v7).</summary>
     public static bool IsSupersededTune(string sha256)
     {
         foreach (string full in SupersededFullSha)
