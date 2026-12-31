@@ -21,7 +21,11 @@ public sealed class ProgProtocol
     public uint FlashMillivolts = 20000;
     /// <summary>Baud for the bootstrap loader and workers (high-speed SCI).</summary>
     public uint BootstrapBaud = 62500;
-    /// <summary>Byte the PCM emits once when it enters bootstrap after the key is turned on.</summary>
+    /// <summary>Byte the PCM emits once when it enters bootstrap after the key is turned on.
+    /// PLACEHOLDER — fill/confirm from a real bootstrap capture. 0x00 is a WEAK entry signal: it matches any idle line,
+    /// a stop/break condition, or line noise, so waiting on 0x00 can FALSE-TRIGGER "bootstrap entered" when the PCM has
+    /// not actually entered. On the punch list to replace with the real hello byte before <see cref="BootstrapConfirmed"/>
+    /// is set. (Does not feed <see cref="AllConfirmed"/> on its own; the write lock stays on regardless.)</summary>
     public byte BootstrapHello = 0x00;
     /// <summary>Byte we send to wake the loader once the entry voltage is cleared.</summary>
     public byte BootstrapPing = 0x7F;
@@ -103,6 +107,19 @@ public sealed class ProgProtocol
     /// </summary>
     public byte ElectronicIdCommand = 0x90;
 
+    // ---- 28F010 margin-mode verify commands (program/erase verify, findings §5.4) ----
+    /// <summary>28F010 ERASE-VERIFY (margin) command. After a bulk erase the chip must be read in erase-verify margin
+    /// mode, not with an ordinary read, so a cell that erased only marginally is caught. PLACEHOLDER — fill/confirm from
+    /// a real capture (the 0xA0 opcode is source-pinned from the data sheet but unconfirmed on Dan's PCM). Used in the
+    /// blank-check / erase-verify path so the margin-verify requirement is explicit in code, never a silent plain read.
+    /// Does not feed <see cref="AllConfirmed"/>; the write lock is unaffected.</summary>
+    public byte EraseVerifyCommand = 0xA0;
+    /// <summary>28F010 PROGRAM-VERIFY (margin) command. After a program pulse the byte must be read in program-verify
+    /// margin mode so a marginally-programmed cell is caught. PLACEHOLDER — fill/confirm from a real capture (0xC0 is
+    /// source-pinned from the data sheet, unconfirmed on Dan's PCM). Used in the program-verify path. Does not feed
+    /// <see cref="AllConfirmed"/>.</summary>
+    public byte ProgramVerifyCommand = 0xC0;
+
     // ---- erase / write / read-back (kernel worker commands) ----
     public byte EraseCommand = 0x20;
     public byte EraseAck = 0x22;
@@ -153,6 +170,10 @@ public interface IProgrammer
     /// <summary>Enter bootstrap, handshake, unlock, upload and start the kernel. <paramref name="keyOn"/> asks the
     /// operator to turn the ignition on at the right moment (returns false to abort).</summary>
     void Enter(Func<bool> keyOn, Action<ProgStep, string> report);
+    /// <summary>Read the flash chip's electronic ID (manufacturer + device code) with the 28F010 Read-Identifier (0x90)
+    /// command. VALID ONLY AFTER <see cref="Enter"/> (it needs programming voltage), so on real hardware it is reached
+    /// only on the unlocked path. Returns the raw ID bytes for the caller to compare against the expected chip ID.</summary>
+    byte[] ReadElectronicId();
     void Erase(int start, int end, Action<int> progress, CancellationToken cancel);
     /// <summary>Program a block toward all-0x00 (the pre-erase conditioning pass). Unlike <see cref="WriteBlock"/> it
     /// is allowed BEFORE the erase, because programming only clears bits. The 28F010 data sheet requires every byte be
@@ -160,6 +181,13 @@ public interface IProgrammer
     void ProgramZero(int addr, int length);
     void WriteBlock(int addr, ReadOnlySpan<byte> data);
     byte[] ReadBack(int addr, int length);
+    /// <summary>Read back using a 28F010 MARGIN-MODE verify command (erase-verify <see cref="ProgProtocol.EraseVerifyCommand"/>
+    /// / program-verify <see cref="ProgProtocol.ProgramVerifyCommand"/>) instead of an ordinary read, so the blank-check
+    /// and the program/erase verify catch a marginally-erased or marginally-programmed cell that a plain read would miss.</summary>
+    byte[] ReadBackVerify(int addr, int length, byte marginCommand);
+    /// <summary>The programming (Vpp) voltage the cable is actually putting out right now, in millivolts, read back
+    /// UNDER LOAD. Monitored mid-burn: a sag below the floor aborts the write before the chip is left half-programmed.</summary>
+    uint ReadProgVoltageMv();
     /// <summary>Remove the programming voltage and leave the loader. Safe to call more than once.</summary>
     void Leave();
 }

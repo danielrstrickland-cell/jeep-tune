@@ -113,9 +113,9 @@ public static class WriteGate
         }
 
         if (c.SizeOk && !c.ChecksumRuleKnown)
-            no.Add($"The checksum rule is only proven for {ImageCheck.StockPart}, not {c.PartNumber}, so the image can't be cleared to write.");
+            no.Add($"The image's part number ({(c.PartNumber.Length == 0 ? "none" : c.PartNumber)}) matches no known checksum profile ({string.Join(", ", ChecksumProfile.All.Select(p => p.Name))}), so the image can't be cleared to write.");
         else if (c.SizeOk && !c.ChecksumOk)
-            no.Add($"The image fails the checksum (sum 0x{c.Sum8:X2}, must be 0x{c.SumTarget:X2}). Fix it before writing.");
+            no.Add($"The image fails the {c.Profile!.Name} checksum (sum 0x{c.Sum8:X2}, must be 0x{c.SumTarget:X2}). Fix it before writing.");
 
         if (r.BatteryVolts < WriteReadiness.MinVolts)
             no.Add($"Battery is {r.BatteryVolts:0.0} V (needs at least {WriteReadiness.MinVolts:0.0} V). Put a charger on.");
@@ -286,10 +286,20 @@ public sealed class WriteJob(IProgrammer prog, ProgProtocol protocol, byte[] ima
             cancel.ThrowIfCancellationRequested();   // last chance to cancel: nothing touched yet
             prog.Enter(keyOn, report);
 
-            // Live electronic-ID hook (findings §5.3): the real write reads the 28F010 Read-Identifier (0x90) under
-            // programming voltage here and refuses if it does not match plan.Chip. The simulator can't read a real ID;
-            // the confirmed plan.Chip stands in, and the lock (AllConfirmed false) keeps this off real hardware anyway.
-            report(ProgStep.Erase, $"Flash chip: {plan.Chip} (algorithm available). Beginning the erase sequence.");
+            // 2. LIVE ELECTRONIC-ID GATE (findings §5.3). Now that programming voltage is on (Enter succeeded), read the
+            // 28F010 Read-Identifier (0x90) off the real chip and REFUSE unless the manufacturer+device code matches the
+            // planned chip's expected 28F010-class ID. This runs BEFORE EraseStarted, so a wrong/unknown chip aborts
+            // with nothing modified. On real hardware it is reached only on the unlocked path: SciProgrammer.Enter throws
+            // while AllConfirmed is false, so this never runs on a real cable until the protocol is confirmed.
+            byte[]? expectedId = FlashAlgorithm.ExpectedId(plan.Chip);
+            if (expectedId == null)
+                throw new ProgrammerException($"No expected electronic ID for chip {plan.Chip}; refusing to erase.");
+            byte[] liveId = prog.ReadElectronicId();
+            if (!FlashAlgorithm.IdMatches(expectedId, liveId))
+                throw new ProgrammerException(
+                    $"Flash electronic ID {SciChannel.Hex(liveId)} does not match the expected 28F010 ID {SciChannel.Hex(expectedId)}. "
+                    + "Aborting before any erase: this is not the chip the write algorithm is for.");
+            report(ProgStep.Erase, $"Flash chip: {plan.Chip}, electronic ID {SciChannel.Hex(liveId)} matches. Beginning the erase sequence.");
 
             // From here the chip is being modified: no cancel, no window-close.
             EraseStarted = true;
@@ -333,6 +343,21 @@ public sealed class WriteJob(IProgrammer prog, ProgProtocol protocol, byte[] ima
 
     // ---- the 28F010 erase algorithm (findings §3, §5.4); pulse caps/verify are logic here ----
 
+    /// <summary>
+    /// Programming-voltage (Vpp) watchdog (findings §3, §5). Reads the voltage the cable is ACTUALLY putting out, under
+    /// load, and aborts the burn if it has sagged below <see cref="FlashAlgorithm.FlashVppFloorMv"/>. The caller only
+    /// invokes this once the chip is being modified, so a sag throws and the catch in <see cref="RunGuarded"/> marks the
+    /// write retryable and leaves the recovery session on disk — the chip is never left silently half-programmed.
+    /// </summary>
+    private void CheckVpp(Action<ProgStep, string> report)
+    {
+        uint mv = prog.ReadProgVoltageMv();
+        if (mv < FlashAlgorithm.FlashVppFloorMv)
+            throw new ProgrammerException(
+                $"Programming voltage sagged to {mv / 1000.0:0.0} V (floor {FlashAlgorithm.FlashVppFloorMv / 1000.0:0.0} V). "
+                + "Aborting the burn before the chip is left half-programmed. Fix the supply and retry.");
+    }
+
     /// <summary>Program every byte to 0x00 before the bulk erase, so the erase is uniform. Recovery starts here too.</summary>
     private void ZeroPass(int block, WriteSession session, string sessionPath, Action<ProgStep, string> report, Action<int> progress)
     {
@@ -340,13 +365,15 @@ public sealed class WriteJob(IProgrammer prog, ProgProtocol protocol, byte[] ima
         session.Phase = WritePhase.Zeroing;
         for (int a = 0; a < Pcm.FlashSize; a += block)
         {
+            CheckVpp(report);
             // A program pulse only clears bits; cap the retries like a real program.
             int pulses = 0;
             while (true)
             {
                 prog.ProgramZero(a, block);
                 pulses++;
-                byte[] got = prog.ReadBack(a, block);
+                // Program-verify MARGIN read, not a plain read: catch a cell that only marginally programmed to 0.
+                byte[] got = prog.ReadBackVerify(a, block, protocol.ProgramVerifyCommand);
                 if (AllEqual(got, 0x00)) break;
                 if (pulses >= FlashAlgorithm.ProgramPulseCap)
                     throw new ProgrammerException($"0x00 pass failed at 0x{a:X5} after {pulses} pulses.");
@@ -370,6 +397,8 @@ public sealed class WriteJob(IProgrammer prog, ProgProtocol protocol, byte[] ima
         {
             prog.Erase(protocol.FlashStart, protocol.FlashEnd, _ => { }, CancellationToken.None);
             pulses++;
+            // Watch the programming voltage after each erase pulse: an erase draws current and the supply can sag here.
+            CheckVpp(report);
             if (IsBlank(prog.BlockSize)) break;
             if (pulses >= FlashAlgorithm.EraseVerifyPulseCap)
                 throw new ProgrammerException($"Erase did not verify blank after {pulses} pulses (cap {FlashAlgorithm.EraseVerifyPulseCap}).");
@@ -380,13 +409,14 @@ public sealed class WriteJob(IProgrammer prog, ProgProtocol protocol, byte[] ima
         progress(0);
     }
 
-    /// <summary>Blank-check all 256 KB: every byte must read 0xFF before programming.</summary>
+    /// <summary>Blank-check all 256 KB: every byte must read 0xFF under erase-verify margin before programming.</summary>
     private void BlankCheck(int block, Action<ProgStep, string> report, Action<int> progress)
     {
-        report(ProgStep.Erase, "Blank-checking all 256 KB.");
+        report(ProgStep.Erase, "Blank-checking all 256 KB (erase-verify margin).");
         for (int a = 0; a < Pcm.FlashSize; a += block)
         {
-            byte[] got = prog.ReadBack(a, block);
+            // Erase-verify MARGIN read, not a plain read: a plain read can show 0xFF on a cell that erased only barely.
+            byte[] got = prog.ReadBackVerify(a, block, protocol.EraseVerifyCommand);
             for (int i = 0; i < block; i++)
                 if (got[i] != 0xFF)
                     throw new ProgrammerException($"Blank-check failed at 0x{a + i:X5}: read 0x{got[i]:X2}, expected 0xFF.");
@@ -394,19 +424,21 @@ public sealed class WriteJob(IProgrammer prog, ProgProtocol protocol, byte[] ima
         }
     }
 
-    /// <summary>Program the image with a 25-pulse-per-block cap and a per-block read-back verify.</summary>
+    /// <summary>Program the image with a 25-pulse-per-block cap and a per-block program-verify margin read.</summary>
     private void ProgramPass(int block, WriteSession session, string sessionPath, Action<ProgStep, string> report, Action<int> progress)
     {
         report(ProgStep.Write, "Writing.");
         session.Phase = WritePhase.Writing;
         for (int a = 0; a < Pcm.FlashSize; a += block)
         {
+            CheckVpp(report);
             int pulses = 0;
             while (true)
             {
                 prog.WriteBlock(a, image.AsSpan(a, block));
                 pulses++;
-                byte[] got = prog.ReadBack(a, block);
+                // Program-verify MARGIN read, not a plain read: catch a marginally-programmed cell.
+                byte[] got = prog.ReadBackVerify(a, block, protocol.ProgramVerifyCommand);
                 if (BlockMatches(got, a)) break;
                 if (pulses >= FlashAlgorithm.ProgramPulseCap)
                     throw new ProgrammerException($"Program failed at 0x{a:X5} after {pulses} pulses (cap {FlashAlgorithm.ProgramPulseCap}).");
@@ -425,7 +457,8 @@ public sealed class WriteJob(IProgrammer prog, ProgProtocol protocol, byte[] ima
     {
         for (int a = 0; a < Pcm.FlashSize; a += block)
         {
-            byte[] got = prog.ReadBack(a, block);
+            // Erase-verify margin read, matching BlankCheck.
+            byte[] got = prog.ReadBackVerify(a, block, protocol.EraseVerifyCommand);
             for (int i = 0; i < got.Length; i++) if (got[i] != 0xFF) return false;
         }
         return true;

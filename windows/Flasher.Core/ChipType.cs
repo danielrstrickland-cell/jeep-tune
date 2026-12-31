@@ -29,6 +29,30 @@ public static class FlashAlgorithm
     /// <summary>Max program pulses per block before the write gives up (28F010 data sheet).</summary>
     public const int ProgramPulseCap = 25;
 
+    /// <summary>
+    /// Programming-voltage (Vpp) floor, in millivolts, watched DURING the erase and program passes. The 28F010 needs
+    /// ~12 V Vpp at the chip; if it sags below this under the write's current draw, the burn must abort before the chip
+    /// is left half-programmed (findings §3: idle voltage can look fine and sag under load). The exact minimum is to be
+    /// CONFIRMED from the 28F010 Vpp spec / a real capture; 11.5 V is a conservative floor for a 12 V part.
+    /// </summary>
+    public const uint FlashVppFloorMv = 11500;
+
+    /// <summary>
+    /// Expected flash electronic ID (manufacturer byte + device byte) for the two-chip 28F010 layout, read with the
+    /// Read-Identifier (0x90) command under programming voltage. PLACEHOLDER — the real value is to be CONFIRMED from
+    /// the TI/AMD 28F010 data sheet and a live capture on Dan's PCM; it does NOT feed any confirmation flag and does
+    /// not change the write lock. The write refuses to erase unless the live ID matches this.
+    /// </summary>
+    public static readonly byte[] Expected28F010Id = { 0x89, 0xB4 };
+
+    /// <summary>The expected electronic ID for a chip type, or null for a type we have no ID for (never erase it).</summary>
+    public static byte[]? ExpectedId(FlashChip chip) =>
+        chip == FlashChip.Jtec_28F010_x2 ? Expected28F010Id : null;
+
+    /// <summary>True when the live electronic ID matches the expected ID exactly.</summary>
+    public static bool IdMatches(byte[] expected, byte[] live) =>
+        live.Length == expected.Length && live.AsSpan().SequenceEqual(expected);
+
     /// <summary>True only for chip types whose erase/program algorithm this code actually has.</summary>
     public static bool HaveAlgorithm(FlashChip chip) => chip == FlashChip.Jtec_28F010_x2;
 

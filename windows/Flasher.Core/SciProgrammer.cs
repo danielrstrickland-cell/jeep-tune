@@ -75,6 +75,18 @@ public sealed class SciProgrammer(SciChannel sci, ProgProtocol p) : IProgrammer
         ExpectAck(Addr(p.RunKernel, p.KernelLoadAddr), p.RunAck, StepMs, "start kernel");
     }
 
+    public byte[] ReadElectronicId()
+    {
+        // 28F010 Read-Identifier (0x90): under programming voltage the chip answers with manufacturer + device code.
+        // Wire framing is a SCAFFOLD to confirm from a real capture (reply shape unknown for the JTEC loader). It is
+        // reached only after Enter() succeeds, and Enter throws while AllConfirmed is false, so this never runs on a
+        // real cable until the protocol is confirmed; the write lock holds.
+        Vpp(true);
+        byte[] rx = Exact(new[] { p.ElectronicIdCommand }, 1 + 2, StepMs, "read electronic ID");
+        if (rx[0] != p.ReadAck) throw new ProgrammerException($"electronic ID: bad ack 0x{rx[0]:X2}");
+        return new[] { rx[1], rx[2] };
+    }
+
     public void Erase(int start, int end, Action<int> progress, CancellationToken cancel)
     {
         Vpp(true);
@@ -114,6 +126,22 @@ public sealed class SciProgrammer(SciChannel sci, ProgProtocol p) : IProgrammer
         Array.Copy(rx, 1, body, 0, body.Length);
         return body;
     }
+
+    public byte[] ReadBackVerify(int addr, int length, byte marginCommand)
+    {
+        // 28F010 margin-mode verify: the chip is read in erase-verify / program-verify margin mode instead of a plain
+        // read. Wire framing mirrors ReadBack with the margin opcode in place of ReadCommand. SCAFFOLD — confirm the
+        // real framing from a capture. Never reaches a real cable while AllConfirmed is false (Enter throws first).
+        Vpp(true);
+        var tx = new byte[] { marginCommand, B2(addr), B1(addr), B0(addr), (byte)(length >> 8), (byte)length };
+        byte[] rx = Exact(tx, 1 + length, ReadMs, $"margin verify 0x{marginCommand:X2} at 0x{addr:X5}");
+        if (rx[0] != p.ReadAck) throw new ProgrammerException($"margin verify at 0x{addr:X5}: bad ack 0x{rx[0]:X2}");
+        var body = new byte[rx.Length - 1];
+        Array.Copy(rx, 1, body, 0, body.Length);
+        return body;
+    }
+
+    public uint ReadProgVoltageMv() => sci.ReadProgVoltage();
 
     public void Leave()
     {

@@ -17,11 +17,46 @@ sealed class SimProgrammer(byte[] flash, ProgProtocol p) : IProgrammer
     public bool FailErase = false;          // throw on Erase (power loss during the erase)
     public bool FailVerify = false;         // throw on the final read-back verify (power loss during verify)
     public int CorruptAt = -1;              // return a wrong byte at this address on read-back (to test the verify)
+
+    // --- electronic-ID (chip-ID gate) ---
+    public byte[] ElectronicId = (byte[])FlashAlgorithm.Expected28F010Id.Clone();   // matches the expected ID by default
+    public int IdReads;                     // how many times the ID was read
+
+    // --- margin-mode verify (so a test can prove the verify path issues the margin command) ---
+    public readonly List<byte> MarginCommands = new();   // every margin opcode seen on ReadBackVerify
+
+    // --- programming-voltage monitoring (so a test can inject a mid-burn sag) ---
+    public uint ProgVoltageMv = 12000;      // a healthy Vpp by default
+    public bool SagDuringErase = false;     // once the erase has started, report a sagging voltage
+    public bool SagDuringProgram = false;   // once programming has started, report a sagging voltage
+    public uint SagMv = 10000;              // the sagged reading (below the floor)
+    private bool _erasing, _programming;
+
     private int _writes;
     private int _zeros;
 
     public int BlockSize => p.WriteBlock;
     public bool IsReal => false;
+
+    public byte[] ReadElectronicId()
+    {
+        if (!Entered) throw new ProgrammerException("sim: electronic-ID read before enter");
+        IdReads++;
+        return (byte[])ElectronicId.Clone();
+    }
+
+    public byte[] ReadBackVerify(int addr, int length, byte marginCommand)
+    {
+        MarginCommands.Add(marginCommand);
+        return ReadBack(addr, length);
+    }
+
+    public uint ReadProgVoltageMv()
+    {
+        if (_erasing && SagDuringErase) return SagMv;
+        if (_programming && SagDuringProgram) return SagMv;
+        return ProgVoltageMv;
+    }
 
     public void Enter(Func<bool> keyOn, Action<ProgStep, string> report)
     {
@@ -34,6 +69,7 @@ sealed class SimProgrammer(byte[] flash, ProgProtocol p) : IProgrammer
     public void Erase(int start, int end, Action<int> progress, CancellationToken cancel)
     {
         if (!Entered) throw new ProgrammerException("sim: erase before enter");
+        _erasing = true;
         if (FailErase) throw new ProgrammerException("sim: power lost during erase");
         for (int i = start; i < end; i++) flash[i] = 0xFF;
         Erased = true;
@@ -53,6 +89,7 @@ sealed class SimProgrammer(byte[] flash, ProgProtocol p) : IProgrammer
     {
         if (!Entered) throw new ProgrammerException("sim: write before enter");
         if (!Erased) throw new ProgrammerException("sim: write before erase");
+        _programming = true;
         if (FailWriteAfterBlocks >= 0 && _writes >= FailWriteAfterBlocks) throw new ProgrammerException("sim: cable yanked");
         _writes++;
         data.CopyTo(flash.AsSpan(addr, data.Length));
