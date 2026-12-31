@@ -18,7 +18,7 @@ public static class TwoLaneKernelTests
         //  KERNEL BYTES: pinned SHA + structural self-checks (the encoding round-trip is build_kernel.py/rt_kernel.py)
         // =====================================================================================================
         check(JtecWriteKernel.IntegrityOk(), "kernel: SHA-256 of the bytes matches the pinned value");
-        check(JtecWriteKernel.Code.Length == 1078, $"kernel: {JtecWriteKernel.Code.Length} bytes as built");
+        check(JtecWriteKernel.Code.Length == 1122, $"kernel: {JtecWriteKernel.Code.Length} bytes as built");
         check(JtecWriteKernel.WatchdogServiceSites() >= 5, $"kernel: COP (0x55/0xAA -> SWSR) serviced in {JtecWriteKernel.WatchdogServiceSites()} places");
         check(JtecWriteKernel.Has28F010Commands(), "kernel: contains the 28F010 commands 0x20/0xA0/0x40/0xC0/0x90/0xFF");
         check(JtecWriteKernel.AppliesLaneOffset(), "kernel: applies a byte-lane offset (abx) to select the even/odd chip");
@@ -26,6 +26,38 @@ public static class TwoLaneKernelTests
             "kernel: code + 256-byte buffer + 64-byte scratch fit the stated RAM window");
         check(ReferenceEquals(new ProgProtocol().Kernel, JtecWriteKernel.Code), "kernel: wired as ProgProtocol.Kernel");
         check(!new ProgProtocol().AllConfirmed, "kernel: wiring it leaves AllConfirmed FALSE (write still locked)");
+
+        // =====================================================================================================
+        //  UPLOAD INTEGRITY GUARD (R1) — a tampered kernel (bad SHA) is refused on the upload path, before any cable
+        //  traffic. The guard is only reachable past the lock, so this uses a locally-confirmed protocol (the global
+        //  lock is re-proven at the end). We flip one kernel byte, confirm the refusal, then restore it.
+        // =====================================================================================================
+        {
+            ProgProtocol Confirmed()
+            {
+                var p = new ProgProtocol();
+                p.BootstrapConfirmed = p.SeedKeyConfirmed = p.KernelConfirmed = p.WorkersConfirmed = true;
+                return p;
+            }
+            check(JtecWriteKernel.IntegrityOk(), "upload-guard: kernel integrity holds before tampering");
+            byte saved = JtecWriteKernel.Code[0];
+            JtecWriteKernel.Code[0] ^= 0xFF;   // tamper the audited bytes
+            try
+            {
+                check(!JtecWriteKernel.IntegrityOk(), "upload-guard: tampering breaks the pinned SHA");
+                var pc = Confirmed();
+                var cable = new ProgCable(new byte[Pcm.FlashSize], pc);
+                var sci = new SciChannel(cable); sci.Open();
+                var prog = new SciProgrammer(sci, pc);
+                bool refused = false;
+                try { prog.Enter(() => true, (_, _) => { }); }
+                catch (ProgrammerException e) { refused = e.Message.Contains("audited SHA"); }
+                check(refused, "upload-guard: Enter refuses to upload a tampered kernel (SHA mismatch)");
+                check(cable.Events.Count == 0, "upload-guard: nothing reached the cable (refused before any voltage)");
+            }
+            finally { JtecWriteKernel.Code[0] = saved; }
+            check(JtecWriteKernel.IntegrityOk(), "upload-guard: kernel integrity restored after the test");
+        }
 
         // =====================================================================================================
         //  ELECTRONIC ID — read per lane
@@ -77,6 +109,23 @@ public static class TwoLaneKernelTests
             k2.Program(1, new byte[] { 0x0B });          // odd address 1 only
             check(bus2.Peek(1) == 0x0B, "separation: odd write reached the odd chip");
             check(AllAre(bus2.EvenArray, 0xFF), "separation: the even chip was NOT touched by an odd-lane program");
+        }
+
+        // =====================================================================================================
+        //  doLoad LENGTH BOUND CHECK (R2) — out-of-range length is rejected without corrupting scratch
+        // =====================================================================================================
+        {
+            var k = new KernelSim(new Flash28F010());
+            check(k.Load(0) == KResult.BadLen, "doLoad: LEN==0 is rejected (would otherwise loop 65536 bytes)");
+            check(k.LoadRam[k.ScratchGuard] == 0x00, "doLoad: a rejected LEN==0 wrote nothing (scratch intact)");
+            check(k.Load(300) == KResult.BadLen, "doLoad: LEN>256 is rejected (would otherwise overflow the buffer)");
+            check(k.LoadRam[k.ScratchGuard] == 0x00, "doLoad: a rejected LEN>256 wrote nothing (scratch intact)");
+            check(k.Load(256) == KResult.Ok && k.LoadRam[k.ScratchGuard] == 0x00, "doLoad: LEN==256 (the max) is accepted and does NOT spill into scratch");
+            check(k.Load(1) == KResult.Ok, "doLoad: LEN==1 (the min) is accepted");
+            // Prove the bound check is load-bearing: without it, LEN>256 corrupts scratch.
+            var unchecked2 = new KernelSim(new Flash28F010()) { BoundCheckLoad = false };
+            unchecked2.Load(300);
+            check(unchecked2.LoadRam[unchecked2.ScratchGuard] == 0xAB, "doLoad: WITHOUT the check, LEN>256 overflows into scratch (proves the guard matters)");
         }
 
         // =====================================================================================================

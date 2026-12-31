@@ -40,6 +40,12 @@ public sealed class SciProgrammer(SciChannel sci, ProgProtocol p) : IProgrammer
                 + ". Confirm them from a real bootstrap-mode capture first. (The simulated PCM is not a confirmation.)");
         if (p.Kernel is not { Length: > 0 })
             throw new ProgrammerException("No RAM worker kernel is loaded. The write path cannot run without it.");
+        // Defense-in-depth: refuse to upload unless OUR audited worker kernel still matches its pinned SHA-256,
+        // mirroring how ProbeB guards JtecLoader.IntegrityOk() before an upload. A tampered/corrupted kernel is never
+        // sent to a real PCM. (This runs before any voltage is applied, so nothing is touched on a failure.)
+        if (!JtecWriteKernel.IntegrityOk())
+            throw new ProgrammerException(
+                "Internal check failed: the worker-kernel bytes don't match their audited SHA-256. Nothing uploaded.");
 
         report(ProgStep.EnterBootstrap, $"Putting {p.BootstrapMillivolts / 1000.0:0.0} V on SCI-RX (pin {sci.ProgPin}).");
         sci.SetProgrammingVoltage(p.BootstrapMillivolts);

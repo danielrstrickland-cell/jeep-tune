@@ -107,7 +107,7 @@ sealed class Flash28F010
     }
 }
 
-enum KResult { Ok, EraseFail, ProgramFail }
+enum KResult { Ok, EraseFail, ProgramFail, BadLen }
 
 /// <summary>
 /// A line-for-line C# transliteration of <see cref="JtecWriteKernel"/>'s algorithm, driving the two-lane
@@ -138,6 +138,24 @@ sealed class KernelSim(Flash28F010 bus)
         byte em = bus.BusRead(0), ed = bus.BusRead(2), om = bus.BusRead(1), od = bus.BusRead(3);
         bus.BusWrite(0, 0xFF); bus.BusWrite(1, 0xFF); // reset both chips to read
         return new[] { em, ed, om, od };
+    }
+
+    /// <summary>Models the kernel's doLoad RAM buffer (256 bytes) immediately followed by scratch. A write past the
+    /// buffer lands in <see cref="ScratchGuard"/>, so an unchecked out-of-range length visibly corrupts scratch.</summary>
+    public readonly byte[] LoadRam = new byte[256 + 16];
+    public int ScratchGuard => 256;   // first scratch byte sits right after the 256-byte buffer
+    /// <summary>Set false to model a doLoad WITHOUT the bound check, to prove the check is load-bearing.</summary>
+    public bool BoundCheckLoad = true;
+
+    /// <summary>0x40 WriteLoad: bound-check the PC-supplied length to 1..256, then fill the buffer. Mirrors the
+    /// kernel's doLoad: LEN==0 would loop 65536 bytes and LEN>256 would overflow the 256-byte buffer into scratch.</summary>
+    public KResult Load(int len)
+    {
+        Cop();
+        if (BoundCheckLoad && (len == 0 || len > 256)) return KResult.BadLen;   // reject before touching RAM
+        int n = len == 0 ? 65536 : len;                                         // kernel down-counter: 0 -> 65536
+        for (int i = 0; i < n && i < LoadRam.Length; i++) LoadRam[i] = 0xAB;     // would spill into scratch if unchecked
+        return KResult.Ok;
     }
 
     /// <summary>0x20: Quick-Erase each chip separately, with its own setup/confirm, its own verify walk, its own
